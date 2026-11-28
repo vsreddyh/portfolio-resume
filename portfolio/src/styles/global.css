@@ -1,12 +1,8 @@
 @import "tailwindcss";
 
-@font-face {
-  font-family: "Newsreader";
-  src: url("../assets/newsreader-latin.woff2") format("woff2");
-  font-weight: 300 600;
-  font-style: normal;
-  font-display: swap;
-}
+/* Andrew McCarthy rebrand: Spectral everywhere (serif-driven minimalism).
+   Loaded via Google Fonts in BaseLayout; Georgia/Times are offline fallbacks.
+   Newsreader self-host removed for this local-only experiment. */
 
 @theme {
   --color-paper: #f1ece3;
@@ -25,8 +21,8 @@
   --color-rowhover: #faf6ee;
   --color-grid: #d9d2c3;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif;
-  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "Spectral", Georgia, "Times New Roman", serif;
+  --font-serif: "Spectral", Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 }
 
@@ -96,6 +92,14 @@ h2,
   text-transform: uppercase;
   color: var(--color-muted);
   line-height: 1.5;
+}
+
+/* Buttons wearing .mono-label never answered hover: Tailwind v4 puts
+   hover:text-rust in a cascade layer, and this unlayered color wins.
+   Give them the same rust answer as .btn. */
+button.mono-label:hover {
+  color: var(--color-rust);
+  border-color: var(--color-rust);
 }
 
 /* Inline text link with a hairline that answers on hover. */
@@ -401,15 +405,10 @@ a.row-title:hover {
   content: "";
   position: absolute;
   left: 0;
-  right: 100%;
+  right: 0;
   bottom: 0.5rem;
   height: 1px;
   background: var(--color-rust);
-  transition: right 0.2s ease;
-}
-.nav-link:hover::after,
-.nav-link[data-active="true"]::after {
-  right: 0;
 }
 
 /* Long-form body copy for case studies. */

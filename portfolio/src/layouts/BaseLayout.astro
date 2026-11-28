@@ -40,6 +40,12 @@ const nav = [
     <link rel="icon" href={`${base}favicon-32.png`} sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
     <link rel="manifest" href={`${base}manifest.webmanifest`} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&display=swap"
+      rel="stylesheet"
+    />
     <meta name="theme-color" content="#f7f5f0" id="theme-color" />
     <script is:inline>
       // Set the theme before first paint to avoid a flash. Saved choice wins,
@@ -136,9 +142,12 @@ const nav = [
     <footer class="border-t border-rule">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-8 text-sm text-muted sm:flex-row sm:items-baseline sm:justify-between">
         <p class="mono-label">© {new Date().getFullYear()} Vishnu Shouryan Reddy</p>
-        <p class="mono-label flex gap-4">
+        <p class="mono-label flex flex-wrap gap-4">
+          <a class="link" href={`${base}#about`}>About</a>
+          <a class="link" href={`${base}#experience`}>Experience</a>
+          <a class="link" href={`${base}#skills`}>Skills</a>
+          <a class="link" href={`${base}#now`}>Now</a>
           <a class="link" href={`${base}#work`}>Projects</a>
-          <a class="link" href={`${base}projects/`}>Index</a>
           <a class="link" href={`${base}#contact`}>Contact</a>
         </p>
       </div>
