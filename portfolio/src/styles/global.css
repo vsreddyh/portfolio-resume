@@ -138,7 +138,8 @@ button.mono-label:hover {
   border-color: var(--color-rust);
 }
 
-/* Inline text link with a hairline that answers on hover. */
+/* Inline text link with a hairline that answers on hover.
+   (Header nav links use their own always-on variant further below.) */
 .link {
   color: var(--color-ink);
   text-decoration: underline;
@@ -160,7 +161,7 @@ button.mono-label:hover {
   gap: 0.45rem;
   min-height: 2.75rem;
   padding: 0 1rem;
-  border: 1px solid var(--color-rule);
+  border: 1px solid currentColor;
   font-size: 0.9375rem;
   color: var(--color-ink);
   text-decoration: none;
@@ -264,8 +265,10 @@ button.mono-label:hover {
 #home .hero-ctas .btn {
   width: 100%;
 }
-#home .hero-ctas .btn:last-child {
+#home .hero-ctas .hero-resume-link {
   grid-column: 1 / -1;
+  justify-self: start;
+  padding: 0.35rem 0;
 }
 @media (min-width: 640px) {
   #home .hero-ctas {
@@ -275,8 +278,9 @@ button.mono-label:hover {
   #home .hero-ctas .btn {
     width: auto;
   }
-  #home .hero-ctas .btn:last-child {
+  #home .hero-ctas .hero-resume-link {
     grid-column: auto;
+    align-self: center;
   }
 }
 #home .btn-solid {
