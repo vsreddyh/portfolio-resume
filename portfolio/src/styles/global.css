@@ -161,7 +161,7 @@ button.mono-label:hover {
   gap: 0.45rem;
   min-height: 2.75rem;
   padding: 0 1rem;
-  border: 1px solid currentColor;
+  border: 1px solid var(--color-rule);
   font-size: 0.9375rem;
   color: var(--color-ink);
   text-decoration: none;
@@ -245,6 +245,12 @@ button.mono-label:hover {
      the loaded photo without a visible fill. */
   text-shadow: 0 0 18px var(--color-paper);
 }
+/* Hero-only: the outline CTA echoes its text instead of the site hairline,
+   which goes muddy over the photo. Elsewhere .btn keeps --color-rule.
+   Solid keeps its ink edge via .btn-solid. */
+#home .hero-ctas .btn:not(.btn-solid) {
+  border-color: currentColor;
+}
 /* Kicker + headline + lede sit over the photo: ink-soft (not muted) plus
    a paper halo keeps them above 4.5:1 on both beach variants. */
 #home .section-kicker {
@@ -284,7 +290,10 @@ button.mono-label:hover {
   }
 }
 #home .btn-solid {
-  color: var(--color-ink);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
+  text-shadow: none;
 }
 
 /* Hero blueprint dots: texture without an image. */
