@@ -136,9 +136,12 @@ const nav = [
     <footer class="border-t border-rule">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-8 text-sm text-muted sm:flex-row sm:items-baseline sm:justify-between">
         <p class="mono-label">© {new Date().getFullYear()} Vishnu Shouryan Reddy</p>
-        <p class="mono-label flex gap-4">
+        <p class="mono-label flex flex-wrap gap-4">
+          <a class="link" href={`${base}#about`}>About</a>
+          <a class="link" href={`${base}#experience`}>Experience</a>
+          <a class="link" href={`${base}#skills`}>Skills</a>
+          <a class="link" href={`${base}#now`}>Now</a>
           <a class="link" href={`${base}#work`}>Projects</a>
-          <a class="link" href={`${base}projects/`}>Index</a>
           <a class="link" href={`${base}#contact`}>Contact</a>
         </p>
       </div>
