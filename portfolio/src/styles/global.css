@@ -138,7 +138,8 @@ button.mono-label:hover {
   border-color: var(--color-rust);
 }
 
-/* Inline text link with a hairline that answers on hover. */
+/* Inline text link with a hairline that answers on hover.
+   (Header nav links use their own always-on variant further below.) */
 .link {
   color: var(--color-ink);
   text-decoration: underline;
@@ -244,6 +245,12 @@ button.mono-label:hover {
      the loaded photo without a visible fill. */
   text-shadow: 0 0 18px var(--color-paper);
 }
+/* Hero-only: the outline CTA echoes its text instead of the site hairline,
+   which goes muddy over the photo. Elsewhere .btn keeps --color-rule.
+   Solid keeps its ink edge via .btn-solid. */
+#home .hero-ctas .btn:not(.btn-solid) {
+  border-color: currentColor;
+}
 /* Kicker + headline + lede sit over the photo: ink-soft (not muted) plus
    a paper halo keeps them above 4.5:1 on both beach variants. */
 #home .section-kicker {
@@ -264,8 +271,10 @@ button.mono-label:hover {
 #home .hero-ctas .btn {
   width: 100%;
 }
-#home .hero-ctas .btn:last-child {
+#home .hero-ctas .hero-resume-link {
   grid-column: 1 / -1;
+  justify-self: start;
+  padding: 0.35rem 0;
 }
 @media (min-width: 640px) {
   #home .hero-ctas {
@@ -275,12 +284,16 @@ button.mono-label:hover {
   #home .hero-ctas .btn {
     width: auto;
   }
-  #home .hero-ctas .btn:last-child {
+  #home .hero-ctas .hero-resume-link {
     grid-column: auto;
+    align-self: center;
   }
 }
 #home .btn-solid {
-  color: var(--color-ink);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
+  text-shadow: none;
 }
 
 /* Hero blueprint dots: texture without an image. */
