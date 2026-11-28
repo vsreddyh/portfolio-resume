@@ -1,8 +1,44 @@
 @import "tailwindcss";
 
 /* Andrew McCarthy rebrand: Spectral everywhere (serif-driven minimalism).
-   Loaded via Google Fonts in BaseLayout; Georgia/Times are offline fallbacks.
-   Newsreader self-host removed for this local-only experiment. */
+   Self-hosted latin woff2 (400/500/600 + italics), SIL OFL in
+   ../assets/spectral-OFL.txt — no runtime third-party font request. */
+
+@font-face {
+  font-family: "Spectral";
+  src: url("../assets/spectral-400-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spectral";
+  src: url("../assets/spectral-500-latin.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spectral";
+  src: url("../assets/spectral-600-latin.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spectral";
+  src: url("../assets/spectral-italic-400-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spectral";
+  src: url("../assets/spectral-italic-500-latin.woff2") format("woff2");
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
 
 @theme {
   --color-paper: #f1ece3;
@@ -408,6 +444,11 @@ a.row-title:hover {
   right: 0;
   bottom: 0.5rem;
   height: 1px;
+  background: var(--color-rule);
+  transition: background-color 0.2s ease;
+}
+.nav-link:hover::after,
+.nav-link[data-active="true"]::after {
   background: var(--color-rust);
 }
 
