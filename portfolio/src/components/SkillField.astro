@@ -69,7 +69,10 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
   const zoomLabel = wrap?.querySelector('[data-zoom-reset]');
   if (wrap && canvas && bar && legend && simpleView && visualView && modeSwitch) {
     const ctx = canvas.getContext('2d');
-    const reduced = matchMedia('(prefers-reduced-motion)').matches;
+    // Reduced-motion readers get a static field: no rAF drift, no fling,
+    // no mouse repulsion (all live inside step(), which never runs).
+    const motionQuery = matchMedia('(prefers-reduced-motion: reduce)');
+    let reduced = motionQuery.matches;
     const FIELD_H = 560;
 
     const groupColor = (idx, n) => `hsl(${Math.round((idx * 360) / n + 12) % 360}, 62%, 48%)`;
@@ -230,7 +233,9 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
         b.type = 'button';
         b.className = 'mono-label flex min-h-[44px] items-center gap-1.5 border border-rule px-3 py-1 text-ink';
         b.setAttribute('aria-pressed', solo === g.i ? 'true' : 'false');
-        if (solo !== null && solo !== g.i) b.style.opacity = '0.45';
+        // Inactive legend entries stay readable: 0.65 keeps ink-soft above
+        // 4.5:1 on paper instead of fading to a 0.45 ghost.
+        if (solo !== null && solo !== g.i) b.style.opacity = '0.65';
         const dot = document.createElement('span');
         dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:9999px;background:${groupColor(g.i, groups.length)}`;
         b.append(dot, document.createTextNode(`${g.label} (${g.n})`));
@@ -344,11 +349,16 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
     });
     const release = () => {
       if (grabbed) {
-        const sp = Math.hypot(flingX, flingY);
-        if (sp > 4) {
-          const cap = Math.min(sp, 160);
-          grabbed.vx = (flingX / sp) * cap;
-          grabbed.vy = (flingY / sp) * cap;
+        // No throw when reduced motion is asked: drop the pill where it is.
+        if (!reduced) {
+          const sp = Math.hypot(flingX, flingY);
+          if (sp > 4) {
+            const cap = Math.min(sp, 160);
+            grabbed.vx = (flingX / sp) * cap;
+            grabbed.vy = (flingY / sp) * cap;
+          }
+        } else {
+          grabbed.vx = 0; grabbed.vy = 0;
         }
         grabbed.px = undefined; grabbed.py = undefined;
         grabbed = null; followers = null;
@@ -596,7 +606,8 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
         ctx.stroke();
         // Label text is always ink on the paper chip (group hues like yellow
         // fail at ~1.9:1); the colored ring keeps the group identity.
-        ctx.fillStyle = hexA(pal.ink, dim ? 0.15 : 0.92);
+        // Full ink when active; dim states stay above ~4.5:1 instead of ghosting.
+        ctx.fillStyle = hexA(pal.ink, dim ? 0.4 : 1);
         ctx.fillText(n.label, 0, 0.5);
         ctx.restore();
       }
@@ -638,8 +649,9 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
     for (const n of nodes) {
       n.x = n.ax + (Math.random() - 0.5) * 60;
       n.y = n.ay + (Math.random() - 0.5) * 46;
-      n.vx = (Math.random() - 0.5) * 24;
-      n.vy = (Math.random() - 0.5) * 24;
+      // Static when reduced motion is asked: no initial drift to integrate.
+      n.vx = reduced ? 0 : (Math.random() - 0.5) * 24;
+      n.vy = reduced ? 0 : (Math.random() - 0.5) * 24;
     }
     scatter(nodes);
     paintBar(); paintViewSwitch(); renderLegend(); draw();
@@ -647,22 +659,42 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
 
     let last = performance.now();
     let running = !reduced;
+    let rafId = 0;
+    const frame = (t) => {
+      if (!running) return;
+      const dt = Math.min((t - last) / 1000, 0.05);
+      last = t;
+      step(dt);
+      draw();
+      rafId = requestAnimationFrame(frame);
+    };
     draw();
     if (!reduced) {
-      const frame = (t) => {
-        if (!running) return;
-        const dt = Math.min((t - last) / 1000, 0.05);
-        last = t;
-        step(dt);
-        draw();
-        requestAnimationFrame(frame);
-      };
       const io = new IntersectionObserver(([e]) => {
-        if (e.isIntersecting && !running) { running = true; last = performance.now(); requestAnimationFrame(frame); }
+        if (e.isIntersecting && !running) { running = true; last = performance.now(); rafId = requestAnimationFrame(frame); }
         else if (!e.isIntersecting) running = false;
       });
       io.observe(wrap);
-      requestAnimationFrame(frame);
+      rafId = requestAnimationFrame(frame);
+    }
+    // If the OS setting flips mid-session, stop/start the drift loop so the
+    // canvas honors the current preference without a reload.
+    const onMotionChange = (e) => {
+      reduced = e.matches;
+      if (reduced) {
+        running = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        for (const n of nodes) { n.vx = 0; n.vy = 0; }
+        draw();
+      } else if (!running) {
+        running = true; last = performance.now();
+        rafId = requestAnimationFrame(frame);
+      }
+    };
+    if (typeof motionQuery.addEventListener === 'function') {
+      motionQuery.addEventListener('change', onMotionChange);
+    } else if (typeof motionQuery.addListener === 'function') {
+      motionQuery.addListener(onMotionChange);
     }
   }
 </script>

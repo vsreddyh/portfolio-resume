@@ -22,8 +22,8 @@ const { title, description, stack, github, demo, problem, diagram, gallery } = p
     <header class="mt-8 border-b border-rule pb-8">
       <h1 class="text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.05] tracking-[-0.02em]">{title}</h1>
       <p class="mt-4 max-w-[40rem] text-lg leading-[1.65] text-ink-soft">{description}</p>
-      <p class="mono-label mt-5">{projectContext(project.data)}</p>
-      <p class="mono-label mt-2">{stack.join(' · ')}</p>
+      <p class="mono-label mono-label--strong mt-5">{projectContext(project.data)}</p>
+      <p class="mono-label mono-label--strong mt-2">{stack.join(' · ')}</p>
       <p class="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {github && <a class="btn" href={github} target="_blank" rel="noopener noreferrer">Source <span aria-hidden="true">↗</span></a>}
         {demo && <a class="btn" href={demo} target="_blank" rel="noopener noreferrer">Live <span aria-hidden="true">↗</span></a>}
