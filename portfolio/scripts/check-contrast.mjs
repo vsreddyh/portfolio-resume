@@ -1,23 +1,38 @@
 // Contrast gate: asserts the small-text tokens stay ≥ 4.5:1 on their paper.
 // Run: node scripts/check-contrast.mjs (no build, no browser).
+// Also wired into CI (ci.yml) so token drift fails before a Lighthouse shot.
 // Covers the "terracotta on light paper" trap plus the hero-veil math:
-// bare light photo is ~3.0:1 rust / ~2.8:1 muted (fail), the 72% paper veil
-// lifts them to ~4.9 / ~4.5 (pass). If a token drifts, this fails in CI
-// before a Lighthouse screenshot does.
+// bare light photo fails for 12px text, the 72% paper veil lifts it to pass.
+//
+// Non-hex tokens (oklch(), color-mix(), currentColor…) can't be ratioed by
+// this script: they are reported as warnings, not silently skipped.
 import { readFile } from 'node:fs/promises';
 
 const cssUrl = new URL('../src/styles/global.css', import.meta.url);
 const css = await readFile(cssUrl, 'utf8');
 
-// Pull --color-* tokens out of :root (@theme) and [data-theme="dark"].
+// Pull --color-* tokens out of @theme (light) and [data-theme="dark"].
 const block = (re) => {
   const m = css.match(re);
   return m ? m[1] : '';
 };
+const normalizeHex = (v) => {
+  const h = v.trim();
+  const m3 = h.match(/^#([0-9a-fA-F]{3})$/);
+  if (m3) return '#' + [...m3[1]].map((c) => c + c).join('').toLowerCase();
+  const m6 = h.match(/^#([0-9a-fA-F]{6})$/);
+  if (m6) return '#' + m6[1].toLowerCase();
+  return null;
+};
 const parseVars = (src) => {
   const out = {};
-  for (const [, k, v] of src.matchAll(/--color-([\w-]+)\s*:\s*(#[0-9a-fA-F]{6})/g)) out[k] = v;
-  return out;
+  const raw = {};
+  for (const [, k, v] of src.matchAll(/--color-([\w-]+)\s*:\s*([^;]+);/g)) {
+    raw[k] = v.trim();
+    const hex = normalizeHex(v);
+    if (hex) out[k] = hex;
+  }
+  return { hex: out, raw };
 };
 const light = parseVars(block(/@theme\s*{([\s\S]*?)}/));
 const dark = parseVars(block(/\[data-theme="dark"\]\s*{([\s\S]*?)}/));
@@ -39,36 +54,50 @@ const mix = (fg, bg, t) => {
 };
 
 const checks = [
-  // [label, fg token, bg token, theme, min]
-  ['light rust on paper (kicker/links)', light.rust, light.paper, 'light', 4.5],
-  ['light rust on paper-raised', light.rust, light['paper-raised'], 'light', 4.5],
-  ['light muted on paper (12px labels)', light.muted, light.paper, 'light', 4.5],
-  ['light muted on paper-sunk (skills band)', light.muted, light['paper-sunk'], 'light', 4.5],
-  ['light ink-soft on paper (lede/chips)', light['ink-soft'], light.paper, 'light', 4.5],
-  ['light ink on paper (body)', light.ink, light.paper, 'light', 7],
-  ['dark rust on paper', dark.rust, dark.paper, 'dark', 4.5],
-  ['dark muted on paper', dark.muted, dark.paper, 'dark', 4.5],
-  ['dark ink-soft on paper', dark['ink-soft'], dark.paper, 'dark', 4.5],
+  // [label, fg token, bg token, min]
+  ['light rust on paper (kicker/links)', light.hex.rust, light.hex.paper, 4.5, light.raw.rust, light.raw.paper],
+  ['light rust on paper-raised', light.hex.rust, light.hex['paper-raised'], 4.5, light.raw.rust, light.raw['paper-raised']],
+  ['light muted on paper (12px labels)', light.hex.muted, light.hex.paper, 4.5, light.raw.muted, light.raw.paper],
+  ['light muted on paper-sunk (skills band)', light.hex.muted, light.hex['paper-sunk'], 4.5, light.raw.muted, light.raw['paper-sunk']],
+  ['light ink-soft on paper (lede/chips)', light.hex['ink-soft'], light.hex.paper, 4.5, light.raw['ink-soft'], light.raw.paper],
+  ['light ink on paper (body)', light.hex.ink, light.hex.paper, 7, light.raw.ink, light.raw.paper],
+  ['dark rust on paper', dark.hex.rust, dark.hex.paper, 4.5, dark.raw.rust, dark.raw.paper],
+  ['dark muted on paper', dark.hex.muted, dark.hex.paper, 4.5, dark.raw.muted, dark.raw.paper],
+  ['dark ink-soft on paper', dark.hex['ink-soft'], dark.hex.paper, 4.5, dark.raw['ink-soft'], dark.raw.paper],
 ];
 
 let fail = 0;
-for (const [label, fg, bg, , min] of checks) {
-  if (!fg || !bg) { console.error(`missing token for: ${label}`); fail++; continue; }
+for (const [label, fg, bg, min, fgRaw, bgRaw] of checks) {
+  if (!fg || !bg) {
+    console.error(`FAIL missing/unparsable token for: ${label} (fg=${fgRaw ?? '∅'} bg=${bgRaw ?? '∅'} — non-hex tokens need a hex fallback or a browser check)`);
+    fail++;
+    continue;
+  }
   const r = ratio(fg, bg);
   const ok = r >= min;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${r.toFixed(2)}:1 ${label} (${fg} on ${bg}, min ${min})`);
   if (!ok) fail++;
 }
 
-// Hero veil math: light photo avg ~#B2AAA1; veil mixes 72% paper over it.
-const photo = '#B2AAA1';
-const veil = mix(light.paper ?? '#f1ece3', photo, 0.72);
+// Hero veil math: the light beach photo's measured average (sampled from
+// hero-beach-light.jpg at the copy band). Override with PHOTO_AVG=#rrggbb
+// when the photo changes; the gate re-derives the veil from it.
+const photo = (process.env.PHOTO_AVG ?? '#B2AAA1').toLowerCase();
+if (!/^#[0-9a-f]{6}$/.test(photo)) {
+  console.error(`FAIL PHOTO_AVG=${process.env.PHOTO_AVG} is not #rrggbb`);
+  process.exit(1);
+}
+const veil = mix(light.hex.paper ?? '#f1ece3', photo, 0.72);
 for (const [tok, min] of [['rust', 4.5], ['muted', 4.5], ['ink-soft', 4.5]]) {
-  const fg = light[tok];
-  if (!fg) continue;
+  const fg = light.hex[tok];
+  if (!fg) {
+    console.error(`FAIL missing token for veiled ${tok} (raw=${light.raw[tok] ?? '∅'})`);
+    fail++;
+    continue;
+  }
   const bare = ratio(fg, photo);
   const veiled = ratio(fg, veil);
-  console.log(`info ${bare.toFixed(2)}:1 bare-photo → ${veiled.toFixed(2)}:1 veiled ${tok} (veil bg ${veil})`);
+  console.log(`info ${bare.toFixed(2)}:1 bare-photo → ${veiled.toFixed(2)}:1 veiled ${tok} (veil bg ${veil}, photo avg ${photo})`);
   if (veiled < min) { console.error(`FAIL veiled ${tok} below ${min}`); fail++; }
 }
 

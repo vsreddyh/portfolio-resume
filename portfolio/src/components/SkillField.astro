@@ -670,7 +670,7 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
     };
     draw();
     if (!reduced) {
-      const io = new IntersectionObserver(([e]) => {
+      io = new IntersectionObserver(([e]) => {
         if (e.isIntersecting && !running) { running = true; last = performance.now(); rafId = requestAnimationFrame(frame); }
         else if (!e.isIntersecting) running = false;
       });
@@ -678,12 +678,24 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
       rafId = requestAnimationFrame(frame);
     }
     // If the OS setting flips mid-session, stop/start the drift loop so the
-    // canvas honors the current preference without a reload.
+    // canvas honors the current preference without a reload. When motion is
+    // reduced mid-drag the grab is cancelled outright (grabbed/followers
+    // cleared, fling zeroed) so a stale throw can't fire on resume.
+    // Single Astro island: no unmount cleanup needed for IO/motionQuery.
+    let io = null;
     const onMotionChange = (e) => {
       reduced = e.matches;
       if (reduced) {
         running = false;
         if (rafId) cancelAnimationFrame(rafId);
+        rafId = 0;
+        if (grabbed) {
+          grabbed.vx = 0; grabbed.vy = 0;
+          grabbed.px = undefined; grabbed.py = undefined;
+          grabbed = null; followers = null;
+          canvas.style.cursor = 'default';
+        }
+        flingX = 0; flingY = 0;
         for (const n of nodes) { n.vx = 0; n.vy = 0; }
         draw();
       } else if (!running) {
@@ -691,10 +703,6 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
         rafId = requestAnimationFrame(frame);
       }
     };
-    if (typeof motionQuery.addEventListener === 'function') {
-      motionQuery.addEventListener('change', onMotionChange);
-    } else if (typeof motionQuery.addListener === 'function') {
-      motionQuery.addListener(onMotionChange);
-    }
+    motionQuery.addEventListener('change', onMotionChange);
   }
 </script>

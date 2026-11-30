@@ -329,6 +329,8 @@ button.mono-label:hover {
 
 .stat-value {
   display: inline-block;
+  /* 1em fallback for older engines without lh units; 1lh wins where supported. */
+  min-height: 1em;
   min-height: 1lh;
   font-family: var(--font-serif);
   font-size: clamp(1.6rem, 3vw, 2.1rem);

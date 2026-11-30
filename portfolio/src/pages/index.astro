@@ -56,10 +56,16 @@ const now = [
         <a href="#contact" class="btn">Get in touch</a>
         <a href={`${base}resume.pdf`} class="link hero-resume-link">Resume <span aria-hidden="true">↗</span></a>
       </div>
-      <ul class="mt-14 grid max-w-2xl grid-cols-3 gap-x-6 gap-y-4 border-t border-rule pt-6" aria-live="polite" aria-atomic="false">
+      <ul id="live-stats" class="mt-14 grid max-w-2xl grid-cols-3 gap-x-6 gap-y-4 border-t border-rule pt-6" aria-live="polite" aria-atomic="false">
+        {/* aria-atomic="false" is intentional: each stat updates
+            independently (repos / solved / rating), so SRs announce only the
+            changed value instead of re-reading the whole strip. */}
         {stats.map((s) => (
           <li>
-            <span class="stat-value block" data-stat={s.key}>{s.value}</span>
+            {/* .stat-value is inline-block in CSS (ch-reserved width);
+                do not add Tailwind `block` here — the unlayered CSS rule
+                wins over the layered utility, so `block` would be dead. */}
+            <span class="stat-value" data-stat={s.key}>{s.value}</span>
             <span class="mono-label mt-2 block">{s.label}</span>
           </li>
         ))}
@@ -68,8 +74,12 @@ const now = [
         <p class="mono-label mt-3">Live counts need JavaScript; showing last published totals.</p>
       </noscript>
       <script>
+        // Live stats refresh keyed by stable id (not a fragile
+        // `ul[aria-live]` selector). aria-busy brackets the fetch so SRs
+        // know an update is in flight; the static fallbacks stay if the
+        // fetch fails or JS bails before setting busy.
         (async () => {
-          const list = document.querySelector('ul[aria-live]');
+          const list = document.getElementById('live-stats');
           if (list) list.setAttribute('aria-busy', 'true');
           try {
             const [gh, lc] = await Promise.all([
