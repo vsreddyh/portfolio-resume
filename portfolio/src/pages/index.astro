@@ -8,11 +8,12 @@ const base = import.meta.env.BASE_URL;
 const all = await getCollection('projects');
 const featured = all.filter((p) => p.data.featured).sort((a, b) => a.data.order - b.data.order);
 
-// Live-proof strip. Static fallbacks render first; a tiny client script below
-// refreshes them from the GitHub API and the LeetCode scoreboard proxy.
+// Live-proof strip. Static fallbacks render first (and for no-JS readers);
+// a tiny client script below refreshes them from the GitHub API and the
+// LeetCode scoreboard proxy. Values are re-verified against the live APIs.
 const stats = [
   { key: 'repos', value: '20', label: 'public repos on GitHub' },
-  { key: 'solved', value: '503', label: 'LeetCode solved' },
+  { key: 'solved', value: '521', label: 'LeetCode solved' },
   { key: 'rating', value: '1627', label: 'LeetCode contest rating' },
 ];
 
@@ -52,7 +53,7 @@ const now = [
         <a href="#contact" class="btn">Get in touch</a>
         <a href={`${base}resume.pdf`} class="link hero-resume-link">Resume <span aria-hidden="true">↗</span></a>
       </div>
-      <ul class="mt-14 grid max-w-2xl grid-cols-3 gap-x-6 gap-y-4 border-t border-rule pt-6">
+      <ul class="mt-14 grid max-w-2xl grid-cols-3 gap-x-6 gap-y-4 border-t border-rule pt-6" aria-live="polite" aria-atomic="false">
         {stats.map((s) => (
           <li>
             <span class="stat-value block" data-stat={s.key}>{s.value}</span>
@@ -60,8 +61,13 @@ const now = [
           </li>
         ))}
       </ul>
+      <noscript>
+        <p class="mono-label mt-3">Live counts need JavaScript; showing last published totals.</p>
+      </noscript>
       <script>
         (async () => {
+          const list = document.querySelector('ul[aria-live]');
+          if (list) list.setAttribute('aria-busy', 'true');
           try {
             const [gh, lc] = await Promise.all([
               fetch('https://api.github.com/users/vsreddyh').then((r) => (r.ok ? r.json() : null)),
@@ -71,7 +77,9 @@ const now = [
             ]);
             const set = (key, text) => {
               const el = document.querySelector(`[data-stat="${key}"]`);
-              if (el) el.textContent = text;
+              // Only write when the value actually changed: avoids needless
+              // announcements and keeps visual snapshots stable.
+              if (el && el.textContent !== text) el.textContent = text;
             };
             if (gh && typeof gh.public_repos === 'number') set('repos', String(gh.public_repos));
             if (lc) {
@@ -80,6 +88,8 @@ const now = [
             }
           } catch {
             /* static fallbacks stay */
+          } finally {
+            if (list) list.setAttribute('aria-busy', 'false');
           }
         })();
       </script>

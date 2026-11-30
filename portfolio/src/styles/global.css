@@ -309,12 +309,18 @@ button.mono-label:hover {
 }
 
 .stat-value {
+  display: inline-block;
+  min-height: 1lh;
   font-family: var(--font-serif);
   font-size: clamp(1.6rem, 3vw, 2.1rem);
   line-height: 1;
   color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
+/* Reserve width so live refresh (e.g. 503 -> 521) never shifts layout. */
+.stat-value[data-stat='repos'] { min-width: 2ch; }
+.stat-value[data-stat='solved'] { min-width: 3ch; }
+.stat-value[data-stat='rating'] { min-width: 4ch; }
 
 /* One-pixel reading progress under the header. */
 .scroll-progress {
