@@ -44,6 +44,9 @@ jobs:
       - name: Verify mermaid CDN integrity hash
         run: npm run check:sri
         working-directory: portfolio
+      - name: Verify text contrast tokens
+        run: npm run check:contrast
+        working-directory: portfolio
       - name: Build
         run: npm run build
         working-directory: portfolio
