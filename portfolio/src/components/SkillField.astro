@@ -703,6 +703,11 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
         rafId = requestAnimationFrame(frame);
       }
     };
-    motionQuery.addEventListener('change', onMotionChange);
+    // Modern browsers first; Safari <14 only speaks addListener.
+    if (typeof motionQuery.addEventListener === 'function') {
+      motionQuery.addEventListener('change', onMotionChange);
+    } else if (typeof motionQuery.addListener === 'function') {
+      motionQuery.addListener(onMotionChange);
+    }
   }
 </script>

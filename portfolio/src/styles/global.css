@@ -248,7 +248,35 @@ button.mono-label:hover {
      halos when computing contrast. So the veil itself must carry contrast:
      ~72% paper through the copy band lifts rust to ~4.9:1 and muted to
      ~4.5:1 on the light photo (bare photo is 3.0/2.8:1 — a fail for the
-     12px kicker/lede). Edges stay photographic; the copy band is paper. */
+     12px kicker/lede). Edges stay photographic; the copy band is paper.
+     Plain-rgba fallback first (engines without color-mix ignore the
+     color-mix layer below and keep this); dark override follows. */
+  background: linear-gradient(
+    180deg,
+    rgba(241, 236, 227, 0.45) 0%,
+    rgba(241, 236, 227, 0.72) 26%,
+    rgba(241, 236, 227, 0.72) 70%,
+    rgba(241, 236, 227, 0.92) 85%,
+    #f1ece3 100%
+  );
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-paper) 45%, transparent) 0%,
+    color-mix(in srgb, var(--color-paper) 72%, transparent) 26%,
+    color-mix(in srgb, var(--color-paper) 72%, transparent) 70%,
+    color-mix(in srgb, var(--color-paper) 92%, transparent) 85%,
+    var(--color-paper) 100%
+  );
+}
+[data-theme="dark"] .hero-fade {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 19, 16, 0.45) 0%,
+    rgba(22, 19, 16, 0.72) 26%,
+    rgba(22, 19, 16, 0.72) 70%,
+    rgba(22, 19, 16, 0.92) 85%,
+    #161310 100%
+  );
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--color-paper) 45%, transparent) 0%,

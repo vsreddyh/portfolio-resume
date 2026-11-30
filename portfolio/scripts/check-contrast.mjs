@@ -12,9 +12,17 @@ const cssUrl = new URL('../src/styles/global.css', import.meta.url);
 const css = await readFile(cssUrl, 'utf8');
 
 // Pull --color-* tokens out of @theme (light) and [data-theme="dark"].
-const block = (re) => {
-  const m = css.match(re);
-  return m ? m[1] : '';
+// Brace-matched (not lazy-regex) so nested blocks can't truncate tokens.
+const extractBlock = (src, startRe) => {
+  const m = src.match(startRe);
+  if (!m) return '';
+  let i = m.index + m[0].length;
+  let depth = 1;
+  for (; i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}') { depth--; if (!depth) break; }
+  }
+  return src.slice(m.index + m[0].length, i);
 };
 const normalizeHex = (v) => {
   const h = v.trim();
@@ -34,8 +42,8 @@ const parseVars = (src) => {
   }
   return { hex: out, raw };
 };
-const light = parseVars(block(/@theme\s*{([\s\S]*?)}/));
-const dark = parseVars(block(/\[data-theme="dark"\]\s*{([\s\S]*?)}/));
+const light = parseVars(extractBlock(css, /@theme\s*{/));
+const dark = parseVars(extractBlock(css, /\[data-theme="dark"\]\s*{/));
 
 const lum = (hex) => {
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i + 1, i + 3), 16) / 255);
