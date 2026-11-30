@@ -660,6 +660,7 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
     let last = performance.now();
     let running = !reduced;
     let rafId = 0;
+    let io = null;
     const frame = (t) => {
       if (!running) return;
       const dt = Math.min((t - last) / 1000, 0.05);
@@ -682,7 +683,6 @@ const skills = [...new Set(CATS.flatMap(([, members]) => members))];
     // reduced mid-drag the grab is cancelled outright (grabbed/followers
     // cleared, fling zeroed) so a stale throw can't fire on resume.
     // Single Astro island: no unmount cleanup needed for IO/motionQuery.
-    let io = null;
     const onMotionChange = (e) => {
       reduced = e.matches;
       if (reduced) {
