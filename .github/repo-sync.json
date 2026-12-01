@@ -5,7 +5,6 @@
     { "repo": "vsreddyh/Agento", "portfolio": "portfolio/src/content/projects/agento.mdx" },
     { "repo": "vsreddyh/schedio", "portfolio": "portfolio/src/content/projects/schedio.mdx" },
     { "repo": "vsreddyh/identiscan", "portfolio": "portfolio/src/content/projects/identiscan.mdx" },
-    { "repo": "vsreddyh/Minio-S3", "portfolio": "portfolio/src/content/projects/minio-gallery.mdx" },
     { "repo": "vsreddyh/mysaanj", "portfolio": "portfolio/src/content/projects/saanjh-sahayak.mdx" },
     { "repo": "vsreddyh/rogue_automaton", "portfolio": "portfolio/src/content/projects/rogue-automaton.mdx" },
     { "repo": "vsreddyh/leetcode-scoreboard", "portfolio": "portfolio/src/content/projects/leetcode-scoreboard.mdx" },
