@@ -36,8 +36,8 @@
 %----------------------------------------------------------------------------------------
 \begin{center}
   {\LARGE \textbf{Vishnu Shouryan Reddy}}\\[0.3em]
-  \href{mailto:shouryanreddyh@gmail.com}{shouryanreddyh@gmail.com} \\[0.3em]
-  LinkedIn: \href{https://linkedin.com/in/vsreddyh}{linkedin.com/in/vsreddyh} \textbar{} GitHub: \href{https://github.com/vsreddyh}{github.com/vsreddyh}
+  \small Software Engineer $|$ Backend Services \& REST APIs $|$ Distributed Systems \\[0.3em]
+  \href{mailto:shouryanreddyh@gmail.com}{shouryanreddyh@gmail.com} \textbar{} LinkedIn: \href{https://linkedin.com/in/vsreddyh}{linkedin.com/in/vsreddyh} \textbar{} GitHub: \href{https://github.com/vsreddyh}{github.com/vsreddyh}
 \end{center}
 \vspace{-0.8em}
 
@@ -47,17 +47,6 @@
 \section*{Professional Summary}
 
 Software Engineer with experience in full-stack web development, mobile applications, cloud technologies, and AI-powered automation. Passionate about building scalable, cost-efficient systems and developer tools, with a focus on system design: event-driven workflows, distributed storage, and caching. Currently focused on automation workflows and the development of Agento, a personal productivity application.
-
-%----------------------------------------------------------------------------------------
-% EDUCATION
-%----------------------------------------------------------------------------------------
-\section*{Education}
-
-\resumeSubheading
-{Keshav Memorial Institute of Technology, Hyderabad}{2022 - 2026}
-{B.Tech in Computer Science and Engineering}{} \\
-\textbf{Relevant Coursework:} Computer Networks, Operating Systems, Database Management, Software Engineering
-
 
 %----------------------------------------------------------------------------------------
 % EXPERIENCE
@@ -72,7 +61,7 @@ Software Engineer with experience in full-stack web development, mobile applicat
 \resumeSubHeadingListStart
 \resumeItem{Built \href{https://ohfluence.com}{Ohfluence}, a role-based platform for advertising agencies managing influencer partnerships from campaign creation to offer distribution.}
 \resumeItem{Built AI-powered content tools, including a trending reel-idea generator combining news aggregation with LLM-based content generation, and a text-to-video pipeline with prompt and model-inference optimization.}
-\resumeItem{Worked on application customization and extension development for ProCAD (Revalize), developing User and Domain Extensions to deliver additional functionality based on client requirements.}
+\resumeItem{Worked on application customization and extension development for ProCAD (Revalize), developing Client and Domain Extensions to deliver additional functionality based on client requirements.}
 \resumeItem{Led 2 interns in building an event-driven trading infrastructure for market alerts and fast order execution.}
 \resumeSubHeadingListEnd
 
@@ -114,7 +103,7 @@ Software Engineer with experience in full-stack web development, mobile applicat
 \resumeItem{Built a personal productivity stack: a Kotlin/Jetpack Compose Android app (tasks, projects, files, mail reports, Health Connect sync, settings) against a Go health-api behind an nginx proxy, persisting to MongoDB Atlas.}
 \resumeItem{Wrote six Go MCP servers (task, project, money, cookbook, health-check, reports) used from T3 Code on the host against the same Atlas database the phone reads; Gmail goes through an extra server limited to read and label changes.}
 \resumeItem{Built a Health Connect pipeline with hourly background syncs of steps, sleep, and workouts from the app through the Go API into per-day MongoDB docs; releases ship as versioned APKs with in-app updates via CI.}
-\resumeItem{Enforces data retention on cron and stack start: money and task mutations after 90 days, meals and day logs after 30, read and unstarred reports after 7; weight, cookbook, notes and projects are permanent. Dev checkouts target a throwaway Atlas database.}
+\resumeItem{Enforces data retention on cron and stack start: task-mutation logs pruned after 90 days, with user-deleted money rows expiring 10 days after flagging; weight, notes, cookbook, projects, health data and tasks are permanent. Dev checkouts target a throwaway Atlas database.}
 \resumeItem{Deleted two earlier self-built chat runtimes (Hermes, then a Pi container with runs, approvals, memory and skills) and kept the domain MCP servers; T3 Code now provides turns, permissions and tool loops.}
 \resumeSubHeadingListEnd
 
@@ -139,8 +128,8 @@ Software Engineer with experience in full-stack web development, mobile applicat
 \resumeSubheading
 {Saanjh Sahayak: Clinical Decision Support Mobile App}{}{React Native, Expo, Nativewind, Node, Express, Mongoose, Gemini API, MongoDB}{\href{https://github.com/vsreddyh/mysaanj}{github.com/vsreddyh/mysaanj}}
 \resumeSubHeadingListStart
-\resumeItem{Built a cross-platform prototype (archived) to assist doctors in old-age homes: caretakers create patients and upload lab-report PDFs from a 10-screen Expo app; an 18-endpoint Express API stores reports in GridFS.}
-\resumeItem{Implemented a two-stage Gemini 1.5 Flash pipeline: extract structured health parameters with pdf-parse (rejecting non-medical uploads via a negative example), then write summary, precautions, severity 0-10 and specialist routing under the patient's unverified reports; a doctor's note moves a report to verified.}
+\resumeItem{Built a cross-platform prototype (archived) to assist doctors in old-age homes: caretakers create patients and upload lab-report PDFs from a 12-screen Expo app; a 20-endpoint Express API stores reports in GridFS.}
+\resumeItem{Implemented a two-stage Gemini pipeline (3.8-flash primary with 2.5-flash fallbacks): extract structured health parameters with pdf-parse (rejecting non-medical uploads via a negative example), then write summary, precautions, severity 0-10 and specialist routing under the patient's unverified reports; a doctor's note moves a report to verified.}
 \resumeItem{Scoped every data route to the caller's old-age home behind a session guard, with caretaker-own vs doctor-granted home resolution; fixed demo logins are disabled unless DEMO\_LOGIN=1. A real identity provider is the production step before real patient use.}
 \resumeSubHeadingListEnd
 
@@ -175,6 +164,19 @@ Software Engineer with experience in full-stack web development, mobile applicat
 
 
 
+%----------------------------------------------------------------------------------------
+% EDUCATION
+%----------------------------------------------------------------------------------------
+\section*{Education}
+
+\resumeSubheading
+{Keshav Memorial Institute of Technology, Hyderabad}{2022 - 2026}
+{B.Tech in Computer Science and Engineering}{} \\
+\textbf{Relevant Coursework:} Computer Networks, Operating Systems, Database Management, Software Engineering
+
+%----------------------------------------------------------------------------------------
+% CERTIFICATIONS
+%----------------------------------------------------------------------------------------
 \section*{Certifications}
 \begin{itemize}
 \resumeItem{Google Project Management Certificate}
