@@ -23,7 +23,7 @@ Go-only, no Python. Questions go through a think-act loop of up to 10 tool round
 
 Gear syncs daily from a public catalog snapshot, units and world are crawled from the wiki, and a watcher polls RecentChanges every five minutes and re-parses only changed pages. On a local miss the bot falls back to live wiki lookup with source links. Live war status comes from the Training Manual API.
 
-Guardrails: allowlist and mention gating, replies capped at 1900 runes so the sign-off fits Discord's 2000-rune ceiling, in-character failure replies with an ETA instead of silence, and rate limiting client-side. Ships as static binaries in a distroless image under Podman Compose.
+Guardrails: allowlist and mention gating, replies capped at 2000 runes with a postprocessed sign-off, in-character failure replies with an ETA instead of silence, and rate limiting client-side. Ships as static binaries in a distroless image under Podman Compose.
 
 ## Scope
 
