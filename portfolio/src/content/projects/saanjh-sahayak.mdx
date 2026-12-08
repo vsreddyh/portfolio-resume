@@ -1,7 +1,7 @@
 ---
 title: "Saanjh Sahayak"
 description: "Caretakers upload lab PDFs, Gemini drafts a summary, doctors verify."
-stack: ["React Native", "Expo", "NativeWind", "Node.js", "Express", "Mongoose", "Gemini 1.5 Flash", "MongoDB"]
+stack: ["React Native", "Expo", "Tamagui", "Node.js", "Express", "Mongoose", "Gemini 3.8-flash", "MongoDB"]
 github: "https://github.com/vsreddyh/mysaanj"
 featured: false
 order: 7
@@ -19,7 +19,7 @@ diagram: |
 
 ## How it works
 
-A 10-screen Expo app over an Express API with 18 endpoints under `/en`. Uploaded PDFs land in GridFS. A two-stage Gemini 1.5 Flash pipeline first extracts structured health parameters — with a negative example so non-medical uploads are rejected — then writes summary, precautions, severity 0–10 and specialist routing under the patient's unverified reports. A doctor's note moves a report to verified.
+A 12-screen Expo app over an Express API with 20 endpoints under `/en`. Uploaded PDFs land in GridFS. A two-stage Gemini pipeline (3.8-flash primary, 2.5-flash fallbacks) first extracts structured health parameters — with a negative example so non-medical uploads are rejected — then writes summary, precautions, severity 0–10 and specialist routing under the patient's unverified reports. A doctor's note moves a report to verified.
 
 Every data route sits behind `requireSession` and is scoped to the caller's old-age home (`findAccessiblePatient`, caretaker-own vs doctor-granted homes).
 
