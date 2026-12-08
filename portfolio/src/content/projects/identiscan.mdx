@@ -1,7 +1,7 @@
 ---
 title: "Identiscan"
 description: "Face-recognition attendance that ended proxy check-ins for large batches."
-stack: ["React", "TailwindCSS", "Node.js", "Flask", "MongoDB", "ElectronJS"]
+stack: ["React", "TailwindCSS", "Node.js", "Flask", "MongoDB", "ElectronJS", "Rust", "Tauri"]
 github: "https://github.com/vsreddyh/identiscan"
 featured: false
 order: 4
@@ -20,7 +20,7 @@ diagram: |
 
 ## How it works
 
-Students type their roll number at a touchscreen kiosk and look at the camera. The system matches the live photo against the enrolled one and marks the check-in or checkout — with the timing rules enforced on the server, so attendance can't be faked from the kiosk itself. An admin console manages batches, classes, and per-student records, and the kiosk ships as a Linux app for touchscreen hardware.
+Students type their roll number at a touchscreen kiosk and look at the camera. The system matches the live photo against the enrolled one and marks the check-in or checkout — with the timing rules enforced on the server, so attendance can't be faked from the kiosk itself. An admin console manages batches, classes, and per-student records, and the kiosk ships as a Linux app for touchscreen hardware — with native ports (`rune-attendance-app/`, `slint-attendance-app/`) and a Tauri shell (`tauri-attendance-app/`) mirroring the same check-in flow without Chromium.
 
 ## Scope
 
