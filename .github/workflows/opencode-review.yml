@@ -25,16 +25,16 @@ jobs:
         run: |
           curl -fsSL https://opencode.ai/install | bash
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.opencode/bin:$PATH"
           opencode --version
 
       - name: Run OpenCode review
-        run: opencode --auto run -m opencode-go/hy4-flash "$PROMPT"
+        run: opencode run --auto -m opencode-go/hy4-flash "$PROMPT"
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
           OPENCODE_PERMISSION: '{"bash":{"*":"deny","gh*":"allow","gh pr review*":"deny"}}'
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
           PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
