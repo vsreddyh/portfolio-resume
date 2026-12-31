@@ -35,6 +35,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
           OPENCODE_PERMISSION: '{"bash":{"*":"deny","gh*":"allow","gh pr review*":"deny"},"websearch":"deny","webfetch":"deny"}'
+          OPENCODE_CONFIG_CONTENT: '{"websearch":false}'
           PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
