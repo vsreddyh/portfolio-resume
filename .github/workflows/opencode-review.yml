@@ -40,6 +40,7 @@ jobs:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
           MODEL: opencode-go/hy4-flash
+          VARIANT: "none"
           USE_GITHUB_TOKEN: "true"
           OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
           PROMPT: |
