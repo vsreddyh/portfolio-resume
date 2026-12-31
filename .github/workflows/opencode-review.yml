@@ -12,6 +12,7 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,6 +41,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           MODEL: opencode-go/hy4-flash
           USE_GITHUB_TOKEN: "true"
+          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
           PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
