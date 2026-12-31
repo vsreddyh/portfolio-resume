@@ -20,16 +20,27 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - uses: anomalyco/opencode/github@latest
+      - name: Cache opencode
+        uses: actions/cache@v4
+        with:
+          path: ~/.opencode/bin
+          key: opencode-${{ runner.os }}-${{ runner.arch }}-v1.19.6
+
+      - name: Install opencode (pinned v1.19.6)
+        run: |
+          if [ ! -x "$HOME/.opencode/bin/opencode" ] || [ "$("$HOME/.opencode/bin/opencode" --version)" != "1.19.6" ]; then
+            curl -fsSL https://opencode.ai/install | bash -s -- --version 1.19.6 --no-modify-path
+          fi
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
+      - name: Run OpenCode review
+        run: opencode github run
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          VERSION: 1.19.6
-        with:
-          model: opencode-go/hy4-flash
-          variant: none
-          use_github_token: true
-          prompt: |
+          MODEL: opencode-go/hy4-flash
+          USE_GITHUB_TOKEN: "true"
+          PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
             - For `resume/*.tex` changes, enforce `resume/AGENTS.md`: no invented
