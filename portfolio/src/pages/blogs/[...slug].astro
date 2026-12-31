@@ -19,7 +19,7 @@ const categoryLabel =
       : 'Daily blog';
 
 const formatDate = (d: Date) =>
-  d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+  d.toLocaleDateString('en-GB', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
 ---
 <BaseLayout title={`${post.data.title} — Vishnu Shouryan Reddy`} description={post.data.summary} ogType="article">
   <article class="mx-auto max-w-3xl px-6 pb-24 pt-14 sm:pt-16">
