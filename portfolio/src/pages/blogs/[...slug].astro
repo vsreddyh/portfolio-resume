@@ -1,0 +1,42 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection, render } from 'astro:content';
+
+export async function getStaticPaths() {
+  const blogs = await getCollection('blogs');
+  return blogs.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const base = import.meta.env.BASE_URL;
+
+const categoryLabel =
+  post.data.category === 'project'
+    ? 'Project blog'
+    : post.data.category === 'engineering'
+      ? 'Engineering'
+      : 'Daily blog';
+
+const formatDate = (d: Date) =>
+  d.toLocaleDateString('en-GB', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+---
+<BaseLayout title={`${post.data.title} — Vishnu Shouryan Reddy`} description={post.data.summary} ogType="article">
+  <article class="mx-auto max-w-3xl px-6 pb-24 pt-14 sm:pt-16">
+    <a href={`${base}blogs/`} class="mono-label link inline-flex min-h-[44px] items-center">← Blogs</a>
+
+    <header class="mt-8 border-b border-rule pb-8">
+      <h1 class="text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.05] tracking-[-0.02em]">{post.data.title}</h1>
+      <p class="mt-4 max-w-[40rem] text-lg leading-[1.65] text-ink-soft">{post.data.summary}</p>
+      <p class="mono-label mono-label--strong mt-5">{formatDate(post.data.date)} · {categoryLabel}</p>
+    </header>
+
+    <div class="prose mt-12">
+      <Content />
+    </div>
+
+    <footer class="mt-16 flex flex-wrap items-baseline justify-between gap-4 border-t border-rule pt-6">
+      <a href={`${base}blogs/`} class="mono-label link inline-flex min-h-[44px] items-center">← Blogs</a>
+    </footer>
+  </article>
+</BaseLayout>

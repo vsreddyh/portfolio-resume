@@ -1,0 +1,31 @@
+---
+title: "Portfolio architecture notes"
+date: 2026-12-01
+category: project
+summary: "An overview of how this portfolio site is structured: Astro content collections, a single BaseLayout, and a small amount of client-side JavaScript."
+---
+
+<p>
+  This site is a small Astro project. Pages are authored as <code>.astro</code> files, and
+  long-form content lives in MDX files under <code>src/content/</code>. The <code>projects</code>
+  collection and the new <code>blogs</code> collection both use the glob loader, so adding a post
+  means adding one file.
+</p>
+
+<h2>Why content collections</h2>
+
+<p>
+  Content collections give typed frontmatter and a single <code>getCollection()</code> entry point.
+  The blog index sorts posts by <code>date</code> and the detail route renders the body through
+  <code>render()</code>, so the authoring format stays plain HTML inside MDX.
+</p>
+
+<ul>
+  <li>One file per post, under <code>src/content/blogs/</code>.</li>
+  <li>Frontmatter supplies <code>title</code>, <code>date</code>, <code>category</code>, and <code>summary</code>.</li>
+  <li>The body is written directly as HTML tags.</li>
+</ul>
+
+<p>
+  Keep posts short and factual. The starter posts here are templates, not claims about metrics.
+</p>
