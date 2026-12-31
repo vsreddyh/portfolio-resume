@@ -484,6 +484,17 @@ a.row-title:hover {
 .archive-row:hover .archive-title {
   color: var(--color-rust);
 }
+
+/* Blog filter pills: active state uses existing tokens; inactive stays muted. */
+.filter-pill {
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.filter-pill[aria-pressed="true"] {
+  color: var(--color-ink);
+  border-color: var(--color-rust);
+  background-color: var(--color-paper-raised);
+}
 :focus-visible {
   outline: 2px solid var(--color-rust);
   outline-offset: 3px;

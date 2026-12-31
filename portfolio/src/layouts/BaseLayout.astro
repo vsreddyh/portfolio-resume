@@ -8,6 +8,7 @@ interface Props {
 }
 
 const base = import.meta.env.BASE_URL;
+const isBlogsRoute = Astro.url.pathname.startsWith(`${base}blogs`);
 // pathname already includes `base` on GitHub Pages project sites, so resolve it
 // against the configured site instead of a hardcoded origin.
 const site = Astro.site ?? new URL('https://vsreddyh.github.io');
@@ -84,6 +85,13 @@ const nav = [
             </a>
           ))}
           <a
+            href={`${base}blogs/`}
+            class="nav-link"
+            aria-current={isBlogsRoute ? 'page' : undefined}
+          >
+            Blogs
+          </a>
+          <a
             href={`${base}resume.pdf`}
             class="inline-flex min-h-[44px] items-center px-1 text-ink underline decoration-rule underline-offset-4 transition hover:text-rust hover:decoration-rust"
           >
@@ -119,6 +127,9 @@ const nav = [
                 {item.label}
               </a>
             ))}
+            <a class="flex min-h-[44px] items-center px-3 text-ink-soft hover:bg-paper hover:text-ink" href={`${base}blogs/`} aria-current={isBlogsRoute ? 'page' : undefined}>
+              Blogs
+            </a>
             <a class="flex min-h-[44px] items-center px-3 text-ink-soft hover:bg-paper hover:text-ink" href={`${base}resume.pdf`}>
               Resume
             </a>
@@ -142,6 +153,7 @@ const nav = [
           <a class="link" href={`${base}#skills`}>Skills</a>
           <a class="link" href={`${base}#now`}>Now</a>
           <a class="link" href={`${base}#work`}>Projects</a>
+          <a class="link" href={`${base}blogs/`} aria-current={isBlogsRoute ? 'page' : undefined}>Blogs</a>
           <a class="link" href={`${base}#contact`}>Contact</a>
         </p>
       </div>

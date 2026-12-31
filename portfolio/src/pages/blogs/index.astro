@@ -1,0 +1,77 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getCollection } from 'astro:content';
+
+const base = import.meta.env.BASE_URL;
+const all = await getCollection('blogs');
+const sorted = all.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+
+const categoryLabel = (c: string) =>
+  c === 'project' ? 'Project blogs' : c === 'engineering' ? 'Engineering' : 'Daily blogs';
+
+const formatDate = (d: Date) =>
+  d.toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
+---
+<BaseLayout
+  title="Blogs — Vishnu Shouryan Reddy"
+  description="Project notes and daily writing."
+>
+  <article class="mx-auto max-w-6xl px-6 pb-24 pt-14 sm:pt-16">
+    <a href={base} class="mono-label link inline-flex min-h-[44px] items-center">← Home</a>
+
+    <header class="mt-8 pb-8">
+      <h1 class="text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.05] tracking-[-0.02em]">Blogs</h1>
+      <p class="mt-4 max-w-[38rem] text-lg leading-[1.65] text-ink-soft">
+        Project notes and daily writing, newest first.
+      </p>
+    </header>
+
+    <div role="group" aria-label="Filter blogs" class="mt-6 flex flex-wrap gap-2">
+      <button type="button" class="mono-label filter-pill min-h-[44px] border border-rule bg-paper px-3 py-1" data-filter="all" aria-pressed="true">All</button>
+      <button type="button" class="mono-label filter-pill min-h-[44px] border border-rule bg-paper px-3 py-1" data-filter="project" aria-pressed="false">Project blogs</button>
+      <button type="button" class="mono-label filter-pill min-h-[44px] border border-rule bg-paper px-3 py-1" data-filter="engineering" aria-pressed="false">Engineering</button>
+      <button type="button" class="mono-label filter-pill min-h-[44px] border border-rule bg-paper px-3 py-1" data-filter="daily" aria-pressed="false">Daily blogs</button>
+    </div>
+
+    <div class="mt-10" data-blog-list>
+      {sorted.map((post) => (
+        <div class="row archive-row" data-category={post.data.category}>
+          <span class="mono-label">{formatDate(post.data.date)}</span>
+          <span>
+            <a href={`${base}blogs/${post.id}/`} class="row-title block text-2xl leading-snug">{post.data.title}</a>
+            <span class="mono-label mono-label--strong mt-1 block">{categoryLabel(post.data.category)}</span>
+            <span class="mt-1 block max-w-xl text-sm leading-relaxed text-muted">{post.data.summary}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+
+    <noscript>
+      <p class="mono-label mt-6">JavaScript disabled: all posts shown.</p>
+    </noscript>
+  </article>
+
+  <script>
+    (function () {
+      const group = document.querySelector('[role="group"][aria-label="Filter blogs"]');
+      if (!group) return;
+      const pills = group.querySelectorAll('button[data-filter]');
+      const rows = document.querySelectorAll('[data-blog-list] [data-category]');
+      if (!pills.length || !rows.length) return;
+      function apply(filter) {
+        rows.forEach((row) => {
+          const cat = row.getAttribute('data-category');
+          const show = filter === 'all' || cat === filter;
+          row.toggleAttribute('hidden', !show);
+        });
+        pills.forEach((btn) => {
+          const active = btn.getAttribute('data-filter') === filter;
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+      pills.forEach((btn) => {
+        btn.addEventListener('click', () => apply(btn.getAttribute('data-filter') || 'all'));
+      });
+    })();
+  </script>
+</BaseLayout>

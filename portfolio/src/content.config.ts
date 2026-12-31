@@ -36,4 +36,14 @@ const projects = defineCollection({
   }),
 });
 
-export const collections = { projects };
+const blogs = defineCollection({
+  loader: glob({ pattern: '**/*.mdx', base: './src/content/blogs' }),
+  schema: z.object({
+    title: z.string(),
+    date: z.coerce.date(),
+    category: z.enum(['project', 'engineering', 'daily']),
+    summary: z.string(),
+  }),
+});
+
+export const collections = { projects, blogs };
