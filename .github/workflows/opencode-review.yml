@@ -62,7 +62,7 @@ jobs:
           : > "$RUNNER_TEMP/warnings.txt"
           CTX_DELIM="PR_CONTEXT_$(date +%s%N)"
           printf '%s' "$CTX_DELIM" > "$RUNNER_TEMP/ctx_delim.txt"
-          git -c http.extraheader="AUTHORIZATION: bearer $GH_TOKEN" fetch origin "$BASE_SHA" --depth=1 -q || { echo '::error::Failed to fetch base SHA'; exit 1; }
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: bearer $GH_TOKEN" fetch origin "$BASE_SHA" --depth=1 -q || { echo '::error::Failed to fetch base SHA'; exit 1; }
           git diff --name-only "$BASE_SHA...HEAD" > "$RUNNER_TEMP/files.txt"
           git diff "$BASE_SHA...HEAD" > "$RUNNER_TEMP/full.diff"
           if [ ! -s "$RUNNER_TEMP/files.txt" ] || [ ! -s "$RUNNER_TEMP/full.diff" ]; then
