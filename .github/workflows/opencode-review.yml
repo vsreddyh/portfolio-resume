@@ -4,7 +4,7 @@
 # before secrets are exposed. Fork PRs are skipped (no repository secrets).
 # The agent has no shell, edit, Code Mode, or web tools and no GitHub token;
 # a separate trusted job posts the review text as a PR comment.
-# Permission rules are last-match-wins: broad deny first, read/glob/grep allows last.
+# Permission rules are last-match-wins in v2: broad deny first, read/glob/grep allows last.
 
 name: opencode-review
 
@@ -41,15 +41,15 @@ jobs:
           curl -fsSL https://opencode.ai/install | bash
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/.opencode/bin:$PATH"
-          opencode --version
+          version=$(opencode --version)
+          echo "OpenCode CLI: $version"
+          case "$version" in 2.*) ;; *) echo "::error::Expected OpenCode v2 CLI, got $version"; exit 1 ;; esac
 
       - name: Fetch PR diff
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           : > "$RUNNER_TEMP/warnings.txt"
@@ -60,28 +60,14 @@ jobs:
             exit 1
           fi
           {
-            for entry in "base:$BASE_SHA" "head:$HEAD_SHA"; do
-              label=${entry%%:*}
-              ref=${entry#*:}
-              if [ "$label" = "head" ] && [ "$BASE_SHA" = "$HEAD_SHA" ]; then continue; fi
-              for f in AGENTS.md resume/AGENTS.md portfolio/README.md; do
-                base_content=''
-                content=$(gh api "repos/${GITHUB_REPOSITORY}/contents/$f?ref=$ref" --jq '.content' 2>/dev/null || true)
-                if [ -z "$content" ] || [ "$content" = "null" ]; then
-                  echo "::warning::Could not fetch $f at $ref" >> "$RUNNER_TEMP/warnings.txt"
-                  continue
-                fi
-                if [ "$label" = "head" ]; then
-                  base_content=$(gh api "repos/${GITHUB_REPOSITORY}/contents/$f?ref=$BASE_SHA" --jq '.content' 2>/dev/null || true)
-                  if [ -z "$base_content" ] || [ "$base_content" = "null" ]; then
-                    echo "::warning::Could not fetch $f at base SHA" >> "$RUNNER_TEMP/warnings.txt"
-                  elif [ "$content" = "$base_content" ]; then
-                    continue
-                  fi
-                fi
-                echo "=== $f ($label) ==="
-                printf '%s' "$content" | base64 -d 2>/dev/null | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' || echo "::warning::Could not decode $f at $ref" >> "$RUNNER_TEMP/warnings.txt"
-              done
+            for f in AGENTS.md resume/AGENTS.md portfolio/README.md; do
+              content=$(gh api "repos/${GITHUB_REPOSITORY}/contents/$f?ref=$BASE_SHA" --jq '.content' 2>/dev/null || true)
+              if [ -z "$content" ] || [ "$content" = "null" ]; then
+                echo "::warning::Could not fetch $f at base SHA" >> "$RUNNER_TEMP/warnings.txt"
+                continue
+              fi
+              echo "=== $f (base policy) ==="
+              printf '%s' "$content" | base64 -d 2>/dev/null | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' || echo "::warning::Could not decode $f" >> "$RUNNER_TEMP/warnings.txt"
             done
           } > "$RUNNER_TEMP/docs.txt"
           awk 'BEGIN { max = 20000; n = 0 }
@@ -98,6 +84,10 @@ jobs:
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
             { print "[DIFF TRUNCATED]"; print "::warning::PR diff truncated at 40000 bytes" >> "'"$RUNNER_TEMP"'/warnings.txt"; exit }' "$RUNNER_TEMP/diff.txt" > "$RUNNER_TEMP/diff_capped.txt"
           cat "$RUNNER_TEMP/docs_capped.txt" "$RUNNER_TEMP/diff_capped.txt" > "$RUNNER_TEMP/context.txt"
+          if [ -s "$RUNNER_TEMP/warnings.txt" ]; then
+            echo '=== TRUNCATION / FETCH NOTICES ===' >> "$RUNNER_TEMP/context.txt"
+            cat "$RUNNER_TEMP/warnings.txt" >> "$RUNNER_TEMP/context.txt"
+          fi
           echo "Context bytes: $(wc -c < "$RUNNER_TEMP/context.txt")"
           cat "$RUNNER_TEMP/warnings.txt"
       - name: Run OpenCode review
@@ -117,10 +107,10 @@ jobs:
         run: |
           set -euo pipefail
           opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl" || echo '::warning::JSON output mode failed; falling back'
-          jq -r 'select(.type == "text") | ((.part | objects | select(.type == "text") | .text) // .text // (.parts[]? | objects | .text) // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" 2>/dev/null || true
-          if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
-            echo '::warning::JSON review extraction empty; retrying with default text output'
-            opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt" 2>/dev/null || true
+          jq -r 'select(.type == "text") | ((.part | objects | select(.type == "text") | .text) // .text // (.parts[]? | objects | .text) // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt"
+          if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ]; then
+            echo '::warning::JSON review extraction empty or trivial; retrying with default text output'
+            opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt" || echo '::warning::Fallback text output failed'
           fi
           if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
             echo '::error::No review text produced by opencode run'
