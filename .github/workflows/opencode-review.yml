@@ -96,7 +96,6 @@ jobs:
               `npm run build` expectations still hold.
             Read-only file inspection (read, glob, grep) is available within the checkout; no shell or outside-repo access. Return your findings as plain text only; the workflow posts them as a PR comment. Keep it short; do not approve.
         run: |
-        run: |
           opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl"
           jq -R -s -r '[split("\n")[] | fromjson? | select(.type == "text") | (.part.text // .text // "") | select(length > 0)] | join("\n")' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt"
           if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
