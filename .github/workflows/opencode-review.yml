@@ -43,7 +43,7 @@ jobs:
           export PATH="$HOME/.opencode/bin:$PATH"
           version=$(opencode --version)
           echo "OpenCode CLI: $version"
-          case "$version" in 2.*) ;; *) echo "::error::Expected OpenCode v2 CLI, got $version"; exit 1 ;; esac
+          case "$version" in *v2.*) ;; *) echo "::error::Expected OpenCode v2 CLI, got $version"; exit 1 ;; esac
 
       - name: Fetch PR diff
         env:
