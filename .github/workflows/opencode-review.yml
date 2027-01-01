@@ -68,22 +68,24 @@ jobs:
                 if [ -z "$content" ] || [ "$content" = "null" ]; then echo "::warning::Could not fetch $f at $ref"; continue; fi
                 if [ "$label" = "head" ]; then
                   base_content=$(gh api "repos/${GITHUB_REPOSITORY}/contents/$f?ref=$BASE_SHA" --jq '.content' 2>/dev/null || true)
-                  if [ "$content" = "$base_content" ]; then continue; fi
+                  if [ -z "$base_content" ] || [ "$base_content" = "null" ]; then echo "::warning::Could not fetch $f at base SHA"; else
+                    if [ "$content" = "$base_content" ]; then continue; fi
+                  fi
                 fi
                 echo "=== $f ($label) ==="
-                printf '%s' "$content" | base64 -d | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" > "/dev/stderr" } }'
+                printf '%s' "$content" | base64 -d 2>/dev/null | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" } }' || echo "::warning::Could not decode $f at $ref"
               done
             done
 
             echo '=== CHANGED FILES ==='
-            awk '{ n++ } n <= 200 { print } END { if (n > 200) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 200 files" > "/dev/stderr" } }' "$RUNNER_TEMP/files.txt"
+            awk '{ n++ } n <= 200 { print } END { if (n > 200) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 200 files" } }' "$RUNNER_TEMP/files.txt"
             echo ''
             echo '=== PR DIFF ==='
-            awk '{ n++ } n <= 600 { print } END { if (n > 600) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 600 lines" > "/dev/stderr" } }' "$RUNNER_TEMP/full.diff"
+            awk '{ n++ } n <= 600 { print } END { if (n > 600) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 600 lines" } }' "$RUNNER_TEMP/full.diff"
           } > "$RUNNER_TEMP/context_full.txt"
           awk 'BEGIN { max = 60000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
-            { print "[CONTEXT TRUNCATED]"; print "::warning::Context truncated at 60000 bytes" > "/dev/stderr"; exit }' "$RUNNER_TEMP/context_full.txt" > "$RUNNER_TEMP/context.txt"
+            { print "[CONTEXT TRUNCATED]"; print "::warning::Context truncated at 60000 bytes"; exit }' "$RUNNER_TEMP/context_full.txt" > "$RUNNER_TEMP/context.txt"
           echo "Context bytes: $(wc -c < "$RUNNER_TEMP/context.txt")"
 
       - name: Run OpenCode review
@@ -102,8 +104,8 @@ jobs:
             Read-only file inspection (read, glob, grep) is available within the checkout; no shell or outside-repo access. Return your findings as plain text only; the workflow posts them as a PR comment. Keep it short; do not approve.
         run: |
           set -euo pipefail
-          opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl"
-          jq -R -s -r '[split("\n")[] | fromjson? | objects | select(.type == "text") | ((.part | objects | .text) // .text // (if (.part | type) == "string" then .part else "" end)) | select(length > 0)] | join("\n")' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt"
+          opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl" 2>/dev/null || echo '::warning::JSON output mode failed; falling back' 
+          jq -r '.. | objects | select(.type == "text") | ((.part | objects | .text) // .text // (.parts[]? | objects | .text) // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" 2>/dev/null || true
           if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
             echo '::warning::JSON review extraction empty; retrying with default text output'
             opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt" 2>/dev/null || true
