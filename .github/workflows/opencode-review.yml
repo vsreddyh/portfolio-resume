@@ -43,7 +43,7 @@ jobs:
           export PATH="$HOME/.opencode/bin:$PATH"
           version=$(opencode --version)
           echo "OpenCode CLI: $version"
-          case "$version" in *v2.*) ;; *) echo "::error::Expected OpenCode v2 CLI, got $version"; exit 1 ;; esac
+          case "$version" in *v2.*|2.*) ;; *) echo "::error::Expected OpenCode v2 CLI, got $version"; exit 1 ;; esac
 
       - name: Fetch PR diff
         env:
@@ -70,7 +70,7 @@ jobs:
               printf '%s' "$content" | base64 -d 2>/dev/null | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' || echo "::warning::Could not decode $f" >> "$RUNNER_TEMP/warnings.txt"
             done
           } > "$RUNNER_TEMP/docs.txt"
-          awk 'BEGIN { max = 20000; n = 0 }
+          LC_ALL=C awk 'BEGIN { max= 20000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
             { print "[DOCS TRUNCATED]"; print "::warning::Policy docs truncated at 20000 bytes" >> "'"$RUNNER_TEMP"'/warnings.txt"; exit }' "$RUNNER_TEMP/docs.txt" > "$RUNNER_TEMP/docs_capped.txt"
           {
@@ -80,7 +80,7 @@ jobs:
             echo '=== PR DIFF ==='
             awk '{ n++ } n <= 600 { print } END { if (n > 600) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 600 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' "$RUNNER_TEMP/full.diff"
           } > "$RUNNER_TEMP/diff.txt"
-          awk 'BEGIN { max = 40000; n = 0 }
+          LC_ALL=C awk 'BEGIN { max= 40000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
             { print "[DIFF TRUNCATED]"; print "::warning::PR diff truncated at 40000 bytes" >> "'"$RUNNER_TEMP"'/warnings.txt"; exit }' "$RUNNER_TEMP/diff.txt" > "$RUNNER_TEMP/diff_capped.txt"
           cat "$RUNNER_TEMP/docs_capped.txt" "$RUNNER_TEMP/diff_capped.txt" > "$RUNNER_TEMP/context.txt"
@@ -105,9 +105,13 @@ jobs:
               `npm run build` expectations still hold.
             Read-only file inspection (read, glob, grep) is available within the checkout; no shell or outside-repo access. Return your findings as plain text only; the workflow posts them as a PR comment. Keep it short; do not approve.
         run: |
+        run: |
           set -euo pipefail
           opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl" || echo '::warning::JSON output mode failed; falling back'
-          jq -r 'select(.type == "text") | ((.part | objects | select(.type == "text") | .text) // .text // (.parts[]? | objects | .text) // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt"
+          jq -R -r 'fromjson? | objects | select(.type == "text") | ((.part | objects | select(.type == "text") | .text) // .text // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" || :
+          if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ]; then
+            jq -R -r 'fromjson? | objects | select(.type == "message" and (.info.role // .role) == "assistant") | (.parts[]? | objects | select(.type == "text") | .text) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" || :
+          fi
           if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ]; then
             echo '::warning::JSON review extraction empty or trivial; retrying with default text output'
             opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt" || echo '::warning::Fallback text output failed'
@@ -116,7 +120,7 @@ jobs:
             echo '::error::No review text produced by opencode run'
             exit 1
           fi
-          awk 'BEGIN { max = 59000; n = 0 }
+          LC_ALL=C awk 'BEGIN { max = 59000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
             { print "[REVIEW TRUNCATED]"; exit }' "$RUNNER_TEMP/review_full.txt" > "$RUNNER_TEMP/review.txt"
           DELIM="OPENCODE_REVIEW_$(date +%s%N)"
@@ -135,7 +139,6 @@ jobs:
       - name: Post review comment
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPOSITORY: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           REVIEW_BODY: ${{ needs.review.outputs.body }}
         run: |
