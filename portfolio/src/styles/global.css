@@ -512,22 +512,26 @@ a.row-title:hover {
   text-decoration: none;
   transition: color 0.15s ease;
 }
-.nav-link:hover,
-.nav-link[data-active="true"] {
+.nav-link:hover {
   color: var(--color-ink);
 }
-.nav-link::after {
+.nav-link[data-active="true"],
+.nav-link[aria-current="page"],
+.nav-link[aria-current="true"] {
+  color: var(--color-ink);
+}
+/* Only the current/active nav item carries the rust hairline underline.
+   Inactive links have no ::after at all, so neither rest nor hover shows
+   an underline. */
+.nav-link[data-active="true"]::after,
+.nav-link[aria-current="page"]::after,
+.nav-link[aria-current="true"]::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0.5rem;
   height: 1px;
-  background: var(--color-rule);
-  transition: background-color 0.2s ease;
-}
-.nav-link:hover::after,
-.nav-link[data-active="true"]::after {
   background: var(--color-rust);
 }
 
