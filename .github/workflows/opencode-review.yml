@@ -23,7 +23,7 @@ jobs:
   review:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     outputs:
       body: ${{ steps.opencode.outputs.body }}
     environment: ${{ github.event.pull_request.author_association == 'OWNER' && 'opencode-review-owner' || 'opencode-review' }}
@@ -66,22 +66,22 @@ jobs:
                 continue
               fi
               echo "=== $f (base policy) ==="
-              printf '%s' "$content" | base64 -d 2>/dev/null | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' || echo "::warning::Could not decode $f" >> "$RUNNER_TEMP/warnings.txt"
+              printf '%s' "$content" | base64 -d 2>/dev/null | WARN="$RUNNER_TEMP/warnings.txt" awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" >> ENVIRON["WARN"] } }' || echo "::warning::Could not decode $f" >> "$RUNNER_TEMP/warnings.txt"
             done
           } > "$RUNNER_TEMP/docs.txt"
-          LC_ALL=C awk 'BEGIN { max= 20000; n = 0 }
+          LC_ALL=C WARN="$RUNNER_TEMP/warnings.txt" awk 'BEGIN { max= 20000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
-            { print "[DOCS TRUNCATED]"; print "::warning::Policy docs truncated at 20000 bytes" >> "'"$RUNNER_TEMP"'/warnings.txt"; exit }' "$RUNNER_TEMP/docs.txt" > "$RUNNER_TEMP/docs_capped.txt"
+            { print "[DOCS TRUNCATED]"; print "::warning::Policy docs truncated at 20000 bytes" >> ENVIRON["WARN"]; exit }' "$RUNNER_TEMP/docs.txt" > "$RUNNER_TEMP/docs_capped.txt"
           {
             echo '=== CHANGED FILES ==='
-            awk '{ n++ } n <= 1000 { print } END { if (n > 1000) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 1000 files" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' "$RUNNER_TEMP/files.txt"
+            WARN="$RUNNER_TEMP/warnings.txt" awk '{ n++ } n <= 1000 { print } END { if (n > 1000) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 1000 files" >> ENVIRON["WARN"] } }' "$RUNNER_TEMP/files.txt"
             echo ''
             echo '=== PR DIFF ==='
-            awk '{ n++ } n <= 5000 { print } END { if (n > 5000) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 5000 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' "$RUNNER_TEMP/full.diff"
+            WARN="$RUNNER_TEMP/warnings.txt" awk '{ n++ } n <= 5000 { print } END { if (n > 5000) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 5000 lines" >> ENVIRON["WARN"] } }' "$RUNNER_TEMP/full.diff"
           } > "$RUNNER_TEMP/diff.txt"
-          LC_ALL=C awk 'BEGIN { max= 40000; n = 0 }
+          LC_ALL=C WARN="$RUNNER_TEMP/warnings.txt" awk 'BEGIN { max= 40000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
-            { print "[DIFF TRUNCATED]"; print "::warning::PR diff truncated at 40000 bytes" >> "'"$RUNNER_TEMP"'/warnings.txt"; exit }' "$RUNNER_TEMP/diff.txt" > "$RUNNER_TEMP/diff_capped.txt"
+            { print "[DIFF TRUNCATED]"; print "::warning::PR diff truncated at 40000 bytes" >> ENVIRON["WARN"]; exit }' "$RUNNER_TEMP/diff.txt" > "$RUNNER_TEMP/diff_capped.txt"
           cat "$RUNNER_TEMP/docs_capped.txt" "$RUNNER_TEMP/diff_capped.txt" > "$RUNNER_TEMP/context.txt"
           if [ -s "$RUNNER_TEMP/warnings.txt" ]; then
             echo '=== TRUNCATION / FETCH NOTICES ===' >> "$RUNNER_TEMP/context.txt"
@@ -106,7 +106,12 @@ jobs:
         run: |
           set -euo pipefail
           opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl" || echo '::warning::JSON output mode failed; falling back'
-          jq -R -r 'fromjson? | objects | select(.type == "text") | ((.part | objects | select(.type == "text") | .text) // .text // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" || :
+          valid_json=$(jq -R -s -r '[split("\n")[] | fromjson? | objects] | length' "$RUNNER_TEMP/review.jsonl" 2>/dev/null || echo 0)
+          if [ "$valid_json" -gt 0 ]; then
+            jq -R -r 'fromjson? | objects | select(.type == "text") | ((.part | objects | select(.type == "text") | .text) // .text // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" || :
+          else
+            : > "$RUNNER_TEMP/review_full.txt"
+          fi
           if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ] || grep -qiE "^(error:|::error|usage:|unknown command)" "$RUNNER_TEMP/review_full.txt"; then
             jq -R -r 'fromjson? | objects | select(.type == "message" and (.info.role // .role) == "assistant") | (.parts[]? | objects | select(.type == "text") | .text) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" || :
           fi
@@ -118,7 +123,7 @@ jobs:
             echo '::error::No review text produced by opencode run'
             exit 1
           fi
-          LC_ALL=C awk 'BEGIN { max = 59000; n = 0 }
+          LC_ALL=C WARN="$RUNNER_TEMP/warnings.txt" awk 'BEGIN { max = 59000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
             { print "[REVIEW TRUNCATED]"; exit }' "$RUNNER_TEMP/review_full.txt" > "$RUNNER_TEMP/review.txt"
           DELIM="OPENCODE_REVIEW_$(date +%s%N)"
