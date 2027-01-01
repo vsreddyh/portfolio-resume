@@ -54,6 +54,8 @@ jobs:
         run: |
           set -euo pipefail
           : > "$RUNNER_TEMP/warnings.txt"
+          CTX_DELIM="PR_CONTEXT_$(date +%s%N)"
+          printf '%s' "$CTX_DELIM" > "$RUNNER_TEMP/ctx_delim.txt"
           gh pr diff --name-only "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/files.txt" || echo "::warning::Changed-file list fetch failed" >> "$RUNNER_TEMP/warnings.txt"
           gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/full.diff" || echo "::warning::PR diff fetch failed" >> "$RUNNER_TEMP/warnings.txt"
           if [ ! -s "$RUNNER_TEMP/files.txt" ] || [ ! -s "$RUNNER_TEMP/full.diff" ]; then
@@ -89,7 +91,7 @@ jobs:
             echo '=== TRUNCATION / FETCH NOTICES ===' >> "$RUNNER_TEMP/context.txt"
             sed 's/^::warning:://' "$RUNNER_TEMP/warnings.txt" >> "$RUNNER_TEMP/context.txt"
           fi
-          sed -i 's#</pr-context>#\&lt;/pr-context\&gt;#g' "$RUNNER_TEMP/context.txt"
+          sed -i "s#$CTX_DELIM#CTX_DELIM_REDACTED#g" "$RUNNER_TEMP/context.txt"
           echo "Context bytes: $(wc -c < "$RUNNER_TEMP/context.txt")"
           cat "$RUNNER_TEMP/warnings.txt"
       - name: Run OpenCode review
@@ -109,7 +111,7 @@ jobs:
         run: |
           set -euo pipefail
           set +e
-          timeout 240 opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl"
+          timeout 240 opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n'"$(cat "$RUNNER_TEMP/ctx_delim.txt")"$'\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n'"$(cat "$RUNNER_TEMP/ctx_delim.txt")" > "$RUNNER_TEMP/review.jsonl"
           json_rc=$?
           set -e
           if [ "$json_rc" -ne 0 ]; then
@@ -144,7 +146,7 @@ jobs:
                       assistant.append(part)
                   elif isinstance(e.get('text'), str):
                       assistant.append(e['text'])
-              elif e.get('type') == 'message' and ((e.get('info') or {}).get('role') or e.get('role')) == 'assistant':
+              elif (e.get('type') == 'message' and ((e.get('info') or {}).get('role') or e.get('role')) == 'assistant') or (not role and isinstance(e.get('text'), str)):
                   for part2 in (e.get('parts') or []):
                       if isinstance(part2, dict) and part2.get('type') == 'text':
                           assistant.append(str(part2.get('text', '')))
@@ -156,7 +158,7 @@ jobs:
             : > "$RUNNER_TEMP/review_full.txt"
             echo '::warning::JSON review extraction empty or trivial; retrying with default text output'
             set +e
-            timeout 240 opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt"
+            timeout 240 opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n'"$(cat "$RUNNER_TEMP/ctx_delim.txt")"$'\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n'"$(cat "$RUNNER_TEMP/ctx_delim.txt")" > "$RUNNER_TEMP/review_full.txt"
             text_rc=$?
             set -e
             if [ "$text_rc" -ne 0 ]; then
