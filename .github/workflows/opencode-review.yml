@@ -38,6 +38,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Remove PR-local policy/config overrides
+        run: |
+          find . -path ./.git -prune -o -name AGENTS.md -type f -print0 | xargs -0 -r rm -f
+          rm -rf .opencode
+
       - name: Install opencode (latest)
         run: |
           curl -fsSL https://opencode.ai/install | bash
@@ -56,14 +61,9 @@ jobs:
           : > "$RUNNER_TEMP/warnings.txt"
           CTX_DELIM="PR_CONTEXT_$(date +%s%N)"
           printf '%s' "$CTX_DELIM" > "$RUNNER_TEMP/ctx_delim.txt"
-          if ! gh pr diff --name-only "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/files.txt"; then
-            echo '::error::Failed to fetch changed-file list'
-            exit 1
-          fi
-          if ! gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/full.diff"; then
-            echo '::error::Failed to fetch PR diff'
-            exit 1
-          fi
+          git fetch origin "$BASE_SHA" --depth=1 -q || { echo '::error::Failed to fetch base SHA'; exit 1; }
+          git diff --name-only "$BASE_SHA" HEAD > "$RUNNER_TEMP/files.txt"
+          git diff "$BASE_SHA" HEAD > "$RUNNER_TEMP/full.diff"
           if [ ! -s "$RUNNER_TEMP/files.txt" ] || [ ! -s "$RUNNER_TEMP/full.diff" ]; then
             echo '::error::Empty PR diff or changed-file list'
             exit 1
@@ -76,7 +76,8 @@ jobs:
                 continue
               fi
               echo "=== $f (base policy) ==="
-              printf '%s' "$content" | base64 -d 2>/dev/null | WARN="$RUNNER_TEMP/warnings.txt" awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" >> ENVIRON["WARN"] } }' || echo "::warning::Could not decode $f" >> "$RUNNER_TEMP/warnings.txt"
+              decoded=$(printf '%s' "$content" | base64 -d 2>/dev/null) || { echo "::warning::Could not decode $f" >> "$RUNNER_TEMP/warnings.txt"; continue; }
+              printf '%s\n' "$decoded" | WARN="$RUNNER_TEMP/warnings.txt" awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" >> ENVIRON["WARN"] } }' 
             done
           } > "$RUNNER_TEMP/docs.txt"
           LC_ALL=C WARN="$RUNNER_TEMP/warnings.txt" awk 'BEGIN { max= 20000; n = 0 }
