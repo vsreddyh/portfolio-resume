@@ -58,10 +58,10 @@ jobs:
           fi
           {
             echo '=== CHANGED FILES ==='
-            awk '{ n++ } n <= 200 { print } END { if (n > 200) print "[FILE LIST TRUNCATED]" }' "$RUNNER_TEMP/files.txt"
+            awk '{ n++ } n <= 200 { print } END { if (n > 200) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 200 files" > "/dev/stderr" } }' "$RUNNER_TEMP/files.txt"
             echo ''
             echo '=== PR DIFF ==='
-            awk '{ n++ } n <= 600 { print } END { if (n > 600) print "[PR DIFF TRUNCATED]" }' "$RUNNER_TEMP/full.diff"
+            awk '{ n++ } n <= 600 { print } END { if (n > 600) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 600 lines" > "/dev/stderr" } }' "$RUNNER_TEMP/full.diff"
             for pair in "$BASE_SHA base" "$HEAD_SHA head"; do
               set -- $pair
               ref=$1
@@ -70,26 +70,26 @@ jobs:
               for f in AGENTS.md resume/AGENTS.md portfolio/README.md; do
                 base_content=''
                 content=$(gh api "repos/${GITHUB_REPOSITORY}/contents/$f?ref=$ref" --jq '.content' 2>/dev/null || true)
-                if [ -z "$content" ] || [ "$content" = "null" ]; then continue; fi
+                if [ -z "$content" ] || [ "$content" = "null" ]; then echo "::warning::Could not fetch $f at $ref"; continue; fi
                 if [ "$label" = "head" ]; then
                   base_content=$(gh api "repos/${GITHUB_REPOSITORY}/contents/$f?ref=$BASE_SHA" --jq '.content' 2>/dev/null || true)
                   if [ "$content" = "$base_content" ]; then continue; fi
                 fi
                 echo "=== $f ($label) ==="
-                printf '%s' "$content" | base64 -d | awk '{ n++ } n <= 400 { print } END { if (n > 400) print "[DOC TRUNCATED]" }'
+                printf '%s' "$content" | base64 -d | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" > "/dev/stderr" } }'
               done
             done
           } > "$RUNNER_TEMP/context_full.txt"
           awk 'BEGIN { max = 60000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
-            { print "[CONTEXT TRUNCATED]"; exit }' "$RUNNER_TEMP/context_full.txt" > "$RUNNER_TEMP/context.txt"
+            { print "[CONTEXT TRUNCATED]"; print "::warning::Context truncated at 60000 bytes" > "/dev/stderr"; exit }' "$RUNNER_TEMP/context_full.txt" > "$RUNNER_TEMP/context.txt"
           echo "Context bytes: $(wc -c < "$RUNNER_TEMP/context.txt")"
 
       - name: Run OpenCode review
         id: opencode
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"shell","resource":"*","effect":"deny"},{"action":"edit","resource":"*","effect":"deny"},{"action":"execute","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"external_directory","resource":"*","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}],"policies":[{"action":"tool.use","resource":"shell:*","effect":"deny"},{"action":"tool.use","resource":"edit:*","effect":"deny"},{"action":"tool.use","resource":"execute:*","effect":"deny"},{"action":"tool.use","resource":"webfetch:*","effect":"deny"},{"action":"tool.use","resource":"websearch:*","effect":"deny"},{"action":"tool.use","resource":"external_directory:*","effect":"deny"},{"action":"tool.use","resource":"subagent:*","effect":"deny"},{"action":"tool.use","resource":"question:*","effect":"deny"}]}'
+          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}],"policies":[{"action":"tool.use","resource":"shell:*","effect":"deny"},{"action":"tool.use","resource":"edit:*","effect":"deny"},{"action":"tool.use","resource":"execute:*","effect":"deny"},{"action":"tool.use","resource":"webfetch:*","effect":"deny"},{"action":"tool.use","resource":"websearch:*","effect":"deny"},{"action":"tool.use","resource":"external_directory:*","effect":"deny"},{"action":"tool.use","resource":"subagent:*","effect":"deny"},{"action":"tool.use","resource":"question:*","effect":"deny"}]}'
           PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
@@ -102,7 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl"
-          jq -R -s -r '[split("\n")[] | fromjson? | objects | select(.type == "text") | {id:((.part | objects | .id) // .id // .messageID // "text"), text:((.part | objects | .text) // .text // (if (.part | type) == "string" then .part else "" end))} | select(.text | length > 0)] | group_by(.id) | map(.[-1].text) | join("\n")' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt"
+          jq -R -s -r '[split("\n")[] | fromjson? | objects | select(.type == "text") | ((.part | objects | .text) // .text // (if (.part | type) == "string" then .part else "" end)) | select(length > 0)] | join("\n")' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt"
           if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
             echo '::error::No review text produced by opencode run'
             exit 1
