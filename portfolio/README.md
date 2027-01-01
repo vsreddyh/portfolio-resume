@@ -24,6 +24,10 @@ and `summary` (string). The body is written directly as HTML tags (`<p>`, `<h2>`
 file name becomes the post slug and URL (`/blogs/<slug>/`). The four filter pills on the index are
 "All", "Project blogs", "Engineering", and "Daily blogs".
 
+Authoring one new post: create the single `.mdx` file above, then add that post's URL
+(`/blogs/<slug>/`) to `public/sitemap.xml` so the sitemap stays in sync. No other files need
+editing.
+
 ## Deploy
 
 Push to `main` → `.github/workflows/deploy-portfolio.yml` builds `portfolio/` and deploys `dist/` to Pages.
