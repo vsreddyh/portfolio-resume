@@ -96,7 +96,7 @@ jobs:
         id: opencode
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"shell","resource":"*","effect":"deny"},{"action":"edit","resource":"*","effect":"deny"},{"action":"execute","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"external_directory","resource":"*","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"},{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}]}'
+          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"shell","resource":"*","effect":"deny"},{"action":"edit","resource":"*","effect":"deny"},{"action":"execute","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"subagent","resource":"*","effect":"deny"},{"action":"question","resource":"*","effect":"deny"},{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"},{"action":"external_directory","resource":"*","effect":"deny"}]}'
           PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
@@ -144,15 +144,16 @@ jobs:
                       assistant.append(part)
                   elif isinstance(e.get('text'), str):
                       assistant.append(e['text'])
-              elif e.get('type') == 'message' and (e.get('info', {}).get('role') or e.get('role')) == 'assistant':
-                  for part2 in e.get('parts', []):
+              elif e.get('type') == 'message' and ((e.get('info') or {}).get('role') or e.get('role')) == 'assistant':
+                  for part2 in (e.get('parts') or []):
                       if isinstance(part2, dict) and part2.get('type') == 'text':
                           assistant.append(str(part2.get('text', '')))
           text = '\n'.join(t for t in assistant if t.strip())
           open(sys.argv[2], 'w', encoding='utf-8').write(text)
           PY
           fi
-          if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ]; then
+          if [ "$json_rc" -ne 0 ] || [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ]; then
+            : > "$RUNNER_TEMP/review_full.txt"
             echo '::warning::JSON review extraction empty or trivial; retrying with default text output'
             set +e
             timeout 300 opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt"
@@ -175,6 +176,7 @@ jobs:
             cat "$RUNNER_TEMP/review.txt"
             echo "$DELIM"
           } >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/warnings.txt"
   post-review:
     timeout-minutes: 5
     if: github.event.pull_request.head.repo.full_name == github.repository
