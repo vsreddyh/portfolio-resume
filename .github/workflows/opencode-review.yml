@@ -31,11 +31,6 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-
       - name: Install opencode (latest)
         run: |
           curl -fsSL https://opencode.ai/install | bash
@@ -74,10 +69,10 @@ jobs:
             { print "[DOCS TRUNCATED]"; print "::warning::Policy docs truncated at 20000 bytes" >> "'"$RUNNER_TEMP"'/warnings.txt"; exit }' "$RUNNER_TEMP/docs.txt" > "$RUNNER_TEMP/docs_capped.txt"
           {
             echo '=== CHANGED FILES ==='
-            awk '{ n++ } n <= 200 { print } END { if (n > 200) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 200 files" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' "$RUNNER_TEMP/files.txt"
+            awk '{ n++ } n <= 1000 { print } END { if (n > 1000) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 1000 files" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' "$RUNNER_TEMP/files.txt"
             echo ''
             echo '=== PR DIFF ==='
-            awk '{ n++ } n <= 600 { print } END { if (n > 600) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 600 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' "$RUNNER_TEMP/full.diff"
+            awk '{ n++ } n <= 5000 { print } END { if (n > 5000) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 5000 lines" >> "'"$RUNNER_TEMP"'/warnings.txt" } }' "$RUNNER_TEMP/full.diff"
           } > "$RUNNER_TEMP/diff.txt"
           LC_ALL=C awk 'BEGIN { max= 40000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
@@ -85,7 +80,7 @@ jobs:
           cat "$RUNNER_TEMP/docs_capped.txt" "$RUNNER_TEMP/diff_capped.txt" > "$RUNNER_TEMP/context.txt"
           if [ -s "$RUNNER_TEMP/warnings.txt" ]; then
             echo '=== TRUNCATION / FETCH NOTICES ===' >> "$RUNNER_TEMP/context.txt"
-            cat "$RUNNER_TEMP/warnings.txt" >> "$RUNNER_TEMP/context.txt"
+            sed 's/^::warning:://' "$RUNNER_TEMP/warnings.txt" >> "$RUNNER_TEMP/context.txt"
           fi
           echo "Context bytes: $(wc -c < "$RUNNER_TEMP/context.txt")"
           cat "$RUNNER_TEMP/warnings.txt"
@@ -93,7 +88,7 @@ jobs:
         id: opencode
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}],"policies":[{"action":"tool.use","resource":"shell:*","effect":"deny"},{"action":"tool.use","resource":"edit:*","effect":"deny"},{"action":"tool.use","resource":"execute:*","effect":"deny"},{"action":"tool.use","resource":"webfetch:*","effect":"deny"},{"action":"tool.use","resource":"websearch:*","effect":"deny"},{"action":"tool.use","resource":"external_directory:*","effect":"deny"},{"action":"tool.use","resource":"subagent:*","effect":"deny"},{"action":"tool.use","resource":"question:*","effect":"deny"},{"action":"tool.use","resource":"bash:*","effect":"deny"},{"action":"tool.use","resource":"write:*","effect":"deny"},{"action":"tool.use","resource":"patch:*","effect":"deny"},{"action":"tool.use","resource":"task:*","effect":"deny"},{"action":"tool.use","resource":"todowrite:*","effect":"deny"},{"action":"tool.use","resource":"codeskill:*","effect":"deny"}]}'
+          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}]}'
           PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
@@ -107,10 +102,10 @@ jobs:
           set -euo pipefail
           opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl" || echo '::warning::JSON output mode failed; falling back'
           jq -R -r 'fromjson? | objects | select(.type == "text") | ((.part | objects | select(.type == "text") | .text) // .text // (if (.part | type) == "string" then .part else empty end)) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" || :
-          if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ]; then
+          if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ] || grep -qiE "^(error|::error|usage:|unknown)" "$RUNNER_TEMP/review_full.txt"; then
             jq -R -r 'fromjson? | objects | select(.type == "message" and (.info.role // .role) == "assistant") | (.parts[]? | objects | select(.type == "text") | .text) | select(length > 0)' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt" || :
           fi
-          if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ]; then
+          if [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 20 ] || grep -qiE "^(error|::error|usage:|unknown)" "$RUNNER_TEMP/review_full.txt"; then
             echo '::warning::JSON review extraction empty or trivial; retrying with default text output'
             opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt" || echo '::warning::Fallback text output failed'
           fi
