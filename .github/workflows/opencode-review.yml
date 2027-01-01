@@ -56,8 +56,14 @@ jobs:
           : > "$RUNNER_TEMP/warnings.txt"
           CTX_DELIM="PR_CONTEXT_$(date +%s%N)"
           printf '%s' "$CTX_DELIM" > "$RUNNER_TEMP/ctx_delim.txt"
-          gh pr diff --name-only "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/files.txt" || echo "::warning::Changed-file list fetch failed" >> "$RUNNER_TEMP/warnings.txt"
-          gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/full.diff" || echo "::warning::PR diff fetch failed" >> "$RUNNER_TEMP/warnings.txt"
+          if ! gh pr diff --name-only "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/files.txt"; then
+            echo '::error::Failed to fetch changed-file list'
+            exit 1
+          fi
+          if ! gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/full.diff"; then
+            echo '::error::Failed to fetch PR diff'
+            exit 1
+          fi
           if [ ! -s "$RUNNER_TEMP/files.txt" ] || [ ! -s "$RUNNER_TEMP/full.diff" ]; then
             echo '::error::Empty PR diff or changed-file list'
             exit 1
@@ -139,7 +145,8 @@ jobs:
               if not isinstance(e, dict):
                   continue
               part = e.get('part')
-              role = (e.get('info') or {}).get('role') or e.get('role')
+              info = e.get('info') if isinstance(e.get('info'), dict) else {}
+              role = info.get('role') or e.get('role')
               if role and role != 'assistant':
                   continue
               if e.get('type') == 'text':
@@ -149,13 +156,19 @@ jobs:
                       assistant.append(part)
                   elif isinstance(e.get('text'), str):
                       assistant.append(e['text'])
-              elif (e.get('type') == 'message' and ((e.get('info') or {}).get('role') or e.get('role')) == 'assistant') or (not role and isinstance(e.get('text'), str)):
+              elif (e.get('type') == 'message' and (info.get('role') or e.get('role')) == 'assistant') or (not role and isinstance(e.get('text'), str)):
                   for part2 in (e.get('parts') or []):
                       if isinstance(part2, dict) and part2.get('type') == 'text':
                           assistant.append(str(part2.get('text', '')))
           text = '\n'.join(t for t in assistant if t.strip())
           open(sys.argv[2], 'w', encoding='utf-8').write(text)
           PY
+            parse_rc=$?
+            set -e
+            if [ "$parse_rc" -ne 0 ]; then
+              echo "::warning::JSON parser exited $parse_rc; falling back to text output"
+              : > "$RUNNER_TEMP/review_full.txt"
+            fi
           fi
           if [ "$json_rc" -ne 0 ] || [ "$(wc -c < "$RUNNER_TEMP/review_full.txt")" -lt 10 ]; then
             : > "$RUNNER_TEMP/review_full.txt"
@@ -185,7 +198,7 @@ jobs:
           cat "$RUNNER_TEMP/warnings.txt"
   post-review:
     timeout-minutes: 5
-    if: always() && github.event.pull_request.head.repo.full_name == github.repository && needs.review.result != 'cancelled'
+    if: always() && github.event.pull_request.head.repo.full_name == github.repository && (needs.review.result == 'success' || needs.review.result == 'failure')
     needs: review
     runs-on: ubuntu-latest
     permissions:
@@ -195,10 +208,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_RESULT: ${{ needs.review.result }}
           REVIEW_BODY: ${{ needs.review.outputs.body }}
         run: |
-          if [ "${{ needs.review.result }}" != "success" ]; then
-            gh pr comment "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --body "OpenCode review job failed (${{ needs.review.result }}); check the workflow logs for details."
+          if [ "$REVIEW_RESULT" != "success" ]; then
+            gh pr comment "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --body "OpenCode review job failed ($REVIEW_RESULT); check the workflow logs for details."
             exit 1
           fi
           if [ -n "$REVIEW_BODY" ]; then
