@@ -57,11 +57,6 @@ jobs:
             exit 1
           fi
           {
-            echo '=== CHANGED FILES ==='
-            awk '{ n++ } n <= 200 { print } END { if (n > 200) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 200 files" > "/dev/stderr" } }' "$RUNNER_TEMP/files.txt"
-            echo ''
-            echo '=== PR DIFF ==='
-            awk '{ n++ } n <= 600 { print } END { if (n > 600) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 600 lines" > "/dev/stderr" } }' "$RUNNER_TEMP/full.diff"
             for pair in "$BASE_SHA base" "$HEAD_SHA head"; do
               set -- $pair
               ref=$1
@@ -79,6 +74,12 @@ jobs:
                 printf '%s' "$content" | base64 -d | awk '{ n++ } n <= 400 { print } END { if (n > 400) { print "[DOC TRUNCATED]"; print "::warning::Doc truncated at 400 lines" > "/dev/stderr" } }'
               done
             done
+
+            echo '=== CHANGED FILES ==='
+            awk '{ n++ } n <= 200 { print } END { if (n > 200) { print "[FILE LIST TRUNCATED]"; print "::warning::Changed-file list truncated at 200 files" > "/dev/stderr" } }' "$RUNNER_TEMP/files.txt"
+            echo ''
+            echo '=== PR DIFF ==='
+            awk '{ n++ } n <= 600 { print } END { if (n > 600) { print "[PR DIFF TRUNCATED]"; print "::warning::PR diff truncated at 600 lines" > "/dev/stderr" } }' "$RUNNER_TEMP/full.diff"
           } > "$RUNNER_TEMP/context_full.txt"
           awk 'BEGIN { max = 60000; n = 0 }
             n + length($0) + 1 <= max { print; n += length($0) + 1; next }
@@ -89,7 +90,7 @@ jobs:
         id: opencode
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}],"policies":[{"action":"tool.use","resource":"shell:*","effect":"deny"},{"action":"tool.use","resource":"edit:*","effect":"deny"},{"action":"tool.use","resource":"execute:*","effect":"deny"},{"action":"tool.use","resource":"webfetch:*","effect":"deny"},{"action":"tool.use","resource":"websearch:*","effect":"deny"},{"action":"tool.use","resource":"external_directory:*","effect":"deny"},{"action":"tool.use","resource":"subagent:*","effect":"deny"},{"action":"tool.use","resource":"question:*","effect":"deny"}]}'
+          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"*","resource":"*","effect":"deny"},{"action":"read","resource":"*","effect":"allow"},{"action":"glob","resource":"*","effect":"allow"},{"action":"grep","resource":"*","effect":"allow"}],"policies":[{"action":"tool.use","resource":"shell:*","effect":"deny"},{"action":"tool.use","resource":"edit:*","effect":"deny"},{"action":"tool.use","resource":"execute:*","effect":"deny"},{"action":"tool.use","resource":"webfetch:*","effect":"deny"},{"action":"tool.use","resource":"websearch:*","effect":"deny"},{"action":"tool.use","resource":"external_directory:*","effect":"deny"},{"action":"tool.use","resource":"subagent:*","effect":"deny"},{"action":"tool.use","resource":"question:*","effect":"deny"},{"action":"tool.use","resource":"bash:*","effect":"deny"},{"action":"tool.use","resource":"write:*","effect":"deny"},{"action":"tool.use","resource":"patch:*","effect":"deny"},{"action":"tool.use","resource":"task:*","effect":"deny"},{"action":"tool.use","resource":"todowrite:*","effect":"deny"},{"action":"tool.use","resource":"codeskill:*","effect":"deny"}]}'
           PROMPT: |
             Review this pull request:
             - Check for code quality issues and potential bugs.
@@ -103,6 +104,10 @@ jobs:
           set -euo pipefail
           opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl"
           jq -R -s -r '[split("\n")[] | fromjson? | objects | select(.type == "text") | ((.part | objects | .text) // .text // (if (.part | type) == "string" then .part else "" end)) | select(length > 0)] | join("\n")' "$RUNNER_TEMP/review.jsonl" > "$RUNNER_TEMP/review_full.txt"
+          if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
+            echo '::warning::JSON review extraction empty; retrying with default text output'
+            opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt" 2>/dev/null || true
+          fi
           if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
             echo '::error::No review text produced by opencode run'
             exit 1
