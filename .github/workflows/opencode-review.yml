@@ -5,7 +5,8 @@
 # The agent has no shell, edit, Code Mode, web, external-directory, subagent,
 # or question tools and no GitHub token;
 # a separate trusted job posts the review text as a PR comment.
-# Permission rules are last-match-wins in v2: broad deny first, read/glob/grep allows last.
+# Permission rules are last-match-wins in v2: broad deny, read/glob/grep allows,
+# then external_directory deny last so outside-repo reads stay blocked.
 
 name: opencode-review
 
@@ -32,9 +33,10 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - name: Checkout repository
+      - name: Checkout base commit
         uses: actions/checkout@v5
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Install opencode (latest)
@@ -90,6 +92,7 @@ jobs:
             echo '=== TRUNCATION / FETCH NOTICES ===' >> "$RUNNER_TEMP/context.txt"
             sed 's/^::warning:://' "$RUNNER_TEMP/warnings.txt" >> "$RUNNER_TEMP/context.txt"
           fi
+          sed -i 's#</pr-context>#&lt;/pr-context&gt;#g' "$RUNNER_TEMP/context.txt"
           echo "Context bytes: $(wc -c < "$RUNNER_TEMP/context.txt")"
           cat "$RUNNER_TEMP/warnings.txt"
       - name: Run OpenCode review
@@ -109,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           set +e
-          timeout 300 opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl"
+          timeout 240 opencode run --auto --format json -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review.jsonl"
           json_rc=$?
           set -e
           if [ "$json_rc" -ne 0 ]; then
@@ -156,11 +159,12 @@ jobs:
             : > "$RUNNER_TEMP/review_full.txt"
             echo '::warning::JSON review extraction empty or trivial; retrying with default text output'
             set +e
-            timeout 300 opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt"
+            timeout 240 opencode run --auto -m opencode-go/hy4-flash "$PROMPT"$'\n\n<pr-context>\n'"$(cat "$RUNNER_TEMP/context.txt")"$'\n</pr-context>' > "$RUNNER_TEMP/review_full.txt"
             text_rc=$?
             set -e
             if [ "$text_rc" -ne 0 ]; then
               echo "::error::Fallback review run exited $text_rc"
+              exit 1
             fi
           fi
           if [ ! -s "$RUNNER_TEMP/review_full.txt" ]; then
