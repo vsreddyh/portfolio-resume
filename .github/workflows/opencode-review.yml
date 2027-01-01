@@ -139,6 +139,9 @@ jobs:
               if not isinstance(e, dict):
                   continue
               part = e.get('part')
+              role = (e.get('info') or {}).get('role') or e.get('role')
+              if role and role != 'assistant':
+                  continue
               if e.get('type') == 'text':
                   if isinstance(part, dict) and part.get('type') == 'text':
                       assistant.append(str(part.get('text', '')))
