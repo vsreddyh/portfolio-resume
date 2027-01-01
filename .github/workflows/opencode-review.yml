@@ -21,29 +21,24 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - name: Cache opencode
-        uses: actions/cache@v4
-        with:
-          path: ~/.opencode/bin
-          key: opencode-${{ runner.os }}-${{ runner.arch }}-v1.19.6
-
-      - name: Install opencode (pinned v1.19.6)
+      - name: Install opencode (latest)
         run: |
-          if [ ! -x "$HOME/.opencode/bin/opencode" ] || [ "$("$HOME/.opencode/bin/opencode" --version)" != "1.19.6" ]; then
-            curl -fsSL https://opencode.ai/install | bash -s -- --version 1.19.6 --no-modify-path
-          fi
+          curl -fsSL https://opencode.ai/install | bash
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.opencode/bin:$PATH"
+          opencode --version
 
       - name: Run OpenCode review
-        run: opencode github run
+        run: opencode run --auto -m opencode-go/hy4-flash "$PROMPT"
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
-          MODEL: opencode-go/hy4-flash
-          VARIANT: "none"
-          USE_GITHUB_TOKEN: "true"
-          OPENCODE_CONFIG_CONTENT: '{"permission":{"external_directory":{"*":"deny","/tmp/*":"allow"}}}'
+          GH_TOKEN: ${{ github.token }}
+          OPENCODE_CONFIG_CONTENT: '{"websearch":false,"permissions":[{"action":"shell","resource":"*","effect":"deny"},{"action":"shell","resource":"gh pr comment *","effect":"allow"},{"action":"shell","resource":"gh pr diff *","effect":"allow"},{"action":"shell","resource":"gh pr view *","effect":"allow"},{"action":"edit","resource":"*","effect":"deny"},{"action":"execute","resource":"*","effect":"deny"},{"action":"webfetch","resource":"*","effect":"deny"},{"action":"websearch","resource":"*","effect":"deny"},{"action":"shell","resource":"gh pr review *","effect":"deny"},{"action":"shell","resource":"gh pr comment *--body-file*","effect":"deny"}],"policies":[{"action":"tool.use","resource":"shell:*","effect":"deny"},{"action":"tool.use","resource":"shell:gh pr comment *","effect":"allow"},{"action":"tool.use","resource":"shell:gh pr diff *","effect":"allow"},{"action":"tool.use","resource":"shell:gh pr view *","effect":"allow"},{"action":"tool.use","resource":"edit:*","effect":"deny"},{"action":"tool.use","resource":"execute:*","effect":"deny"},{"action":"tool.use","resource":"webfetch:*","effect":"deny"},{"action":"tool.use","resource":"websearch:*","effect":"deny"},{"action":"tool.use","resource":"shell:gh pr review *","effect":"deny"},{"action":"tool.use","resource":"shell:gh pr comment *--body-file*","effect":"deny"}]}'
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           PROMPT: |
+            Review statically using only the allowed `gh pr diff`, `gh pr view`, and `gh pr comment` commands; do not run builds, edits, or other shell commands.
+            First run `gh pr diff ${{ github.event.pull_request.number }}` to inspect the PR changes before reviewing.
             Review this pull request:
             - Check for code quality issues and potential bugs.
             - For `resume/*.tex` changes, enforce `resume/AGENTS.md`: no invented
@@ -51,4 +46,5 @@ jobs:
               derived resumes, never a single-bullet section.
             - For `portfolio/**` changes, check links, MDX frontmatter, and that
               `npm run build` expectations still hold.
-            - Post findings as a PR review. Keep it short; do not approve.
+            - Post findings as a PR comment using `gh pr comment ${{ github.event.pull_request.number }} --body ...`
+             . Keep it short; do not approve.
