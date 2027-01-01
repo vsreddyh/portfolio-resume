@@ -478,10 +478,10 @@ a.row-title:hover {
 .archive-row:hover {
   background-color: var(--color-rowhover);
 }
-.archive-row .archive-title {
+.archive-row .row-title {
   transition: color 0.15s ease;
 }
-.archive-row:hover .archive-title {
+.archive-row:hover .row-title {
   color: var(--color-rust);
 }
 
