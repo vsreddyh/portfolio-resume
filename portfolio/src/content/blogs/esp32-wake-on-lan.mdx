@@ -1,0 +1,106 @@
+---
+title: "Using AI to wire up Wake-on-LAN for Tommy Angelo"
+date: 2027-01-02
+category: project
+summary: "How I used an AI agent to set up a tiny Go relay and an ESP32 so I can wake my T3 Code laptop, Tommy Angelo, from anywhere behind CGNAT."
+---
+
+<p>
+  Tommy Angelo is the laptop that runs my T3 Code environment. I wanted to wake it
+  from my phone when I was away from home, but it sits on a home LAN behind
+  CGNAT, so there is no inbound path to it at all. A normal Wake-on-LAN packet
+  has to originate on that LAN, which means something on the LAN has to be
+  listening for the request and broadcast it locally. I set the whole thing up
+  with an AI agent in the loop, and this post is about what came out of it.
+</p>
+
+<h2>Why naive Wake-on-LAN does not work here</h2>
+
+<p>
+  Wake-on-LAN is a broadcast magic packet on the local subnet. From outside the
+  home network there is no way to send it: CGNAT blocks inbound connections, and
+  even with a public IP, most home routers will not forward a magic packet to
+  the broadcast address. So the request has to be carried in by something that is
+  already on the LAN and can reach out. The ESP32 is that something: it sits on
+  the home LAN, cannot accept inbound connections either, and instead long-polls
+  a relay that the phone can reach.
+</p>
+
+<h2>The relay</h2>
+
+<p>
+  The relay, <code>wol-relay</code>, is a small Go binary built on the standard
+  library only: no database, no persistent state. A restart loses one pending
+  flag and that is the whole cost. State is one mutex around a handful of
+  fields: a single pending wake, a single pending sleep, a cooldown stamp per
+  queue, and the last heartbeat time.
+</p>
+
+<ul>
+  <li>One pending flag per queue, with a 90 second TTL. A poll that finds a flag older than that discards it rather than waking the house hours after the phone asked.</li>
+  <li>A 2 second cooldown between accepted wakes (and sleeps), so a retry loop on the phone cannot turn into a magic-packet storm.</li>
+  <li>Long-poll up to 25 seconds on <code>?wait=</code>, re-checking every 250 ms.</li>
+  <li><code>WOL_TOKEN</code> is the only credential. An empty token makes the binary call <code>log.Fatal</code> at boot, so the container restart-loops instead of serving an open relay.</li>
+</ul>
+
+<h2>How the pieces fit</h2>
+
+<p>
+  The phone app authenticates with its normal app password and talks to
+  <code>health-api</code>, which adds the relay token server-side so the phone
+  never holds it. The ESP32 long-polls <code>/wol/poll</code> through the proxy
+  (or <code>/poll</code> on the bare published port). When the app queues a wake
+  with <code>POST /api/device/wake</code>, the ESP32 claims the pending flag on
+  its next poll and broadcasts the magic packet on the LAN to wake Tommy Angelo.
+</p>
+
+<p>
+  A separate laptop agent, <code>scripts/wol-agent.sh</code>, runs on Tommy
+  Angelo itself. It heartbeats once per poll cycle and long-polls
+  <code>/wol/agent/poll</code> for a sleep command, so the app can show "active"
+  versus "inactive" and suspend the laptop so it can be woken later. The two
+  queues are separate, so neither consumer can steal the other's command.
+</p>
+
+<pre><code>phone app  -&gt; proxy -&gt; /api/device/* -&gt; health-api -&gt; wol-relay
+ESP32 (CGNAT) -&gt; proxy -&gt; /wol/poll -&gt; wol-relay
+laptop agent  -&gt; proxy -&gt; /wol/agent/poll -&gt; wol-relay (sleep)
+laptop agent  -&gt; proxy -&gt; /wol/heartbeat -&gt; wol-relay (active)</code></pre>
+
+<h2>What the timings showed</h2>
+
+<p>
+  The relay shipped in Agento 11.2.0 (PR #678, merged 2026-12-19). Issue #711
+  recorded a remote sleep/wake test the next day: the ESP32 claimed a queued
+  wake in 127 ms on December 19 and 185 ms on December 20. The network path
+  itself is healthy; both wake commands were queued and delivered to the ESP32
+  in well under a second.
+</p>
+
+<p>
+  That same test exposed two honest problems. First, the relay reported the
+  laptop active for 60 seconds after it suspended, because <code>activeWindow</code>
+  is 60 seconds and the agent cannot heartbeat once suspended; the app's button
+  stayed on "Working..." for over a minute. Second, the USB Ethernet adapter
+  was not attached for the whole session, so the magic packets had nothing to
+  wake. The adapter being a USB one is also why sleep is a suspend and not a
+  power-off: a full shutdown cuts its power and leaves nothing to receive the
+  packet.
+</p>
+
+<h2>Limits of the design</h2>
+
+<p>
+  I am deliberately keeping this small. There is no database and no state that
+  survives a restart, so a restart loses one pending flag. There is one pending
+  wake and one pending sleep at a time, gated by a 2 second cooldown. The
+  credential is a single token that must be present at boot or the container
+  restart-loops. And the "active" signal is a 60 second heartbeat window, which
+  is a fallback for an agent that disappears without a sleep command rather than
+  an instant answer.
+</p>
+
+<p>
+  The whole thing exists so that one button on my phone can reach across CGNAT
+  and turn on the machine I actually work on.
+</p>
