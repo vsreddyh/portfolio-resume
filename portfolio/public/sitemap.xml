@@ -2,9 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://vsreddyh.github.io/portfolio-resume/</loc></url>
   <url><loc>https://vsreddyh.github.io/portfolio-resume/blogs/</loc></url>
-  <url><loc>https://vsreddyh.github.io/portfolio-resume/blogs/engineering-notes/</loc></url>
-  <url><loc>https://vsreddyh.github.io/portfolio-resume/blogs/portfolio-architecture-notes/</loc></url>
-  <url><loc>https://vsreddyh.github.io/portfolio-resume/blogs/shipping-small-changes/</loc></url>
+  <url><loc>https://vsreddyh.github.io/portfolio-resume/blogs/esp32-wake-on-lan/</loc></url>
   <url><loc>https://vsreddyh.github.io/portfolio-resume/projects/agento/</loc></url>
   <url><loc>https://vsreddyh.github.io/portfolio-resume/projects/daily-gita/</loc></url>
   <url><loc>https://vsreddyh.github.io/portfolio-resume/projects/identiscan/</loc></url>
